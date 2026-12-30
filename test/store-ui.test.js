@@ -9,9 +9,10 @@ const html = fs.readFileSync('public/store/index.html', 'utf8');
 const script = fs.readFileSync('public/store/app.js', 'utf8');
 const catalog = JSON.parse(fs.readFileSync('public/store/catalog.json', 'utf8'));
 
-async function bootStore(t, { nativeCatalog = null } = {}) {
+async function bootStore(t, { nativeCatalog = null, fallbackCatalog = null } = {}) {
+  const isNative = nativeCatalog !== null || fallbackCatalog !== null;
   const dom = new JSDOM(html, {
-    url: nativeCatalog ? 'file:///android_asset/store/index.html' : 'https://pixelio.example/store/',
+    url: isNative ? 'file:///android_asset/store/index.html' : 'https://pixelio.example/store/',
     runScripts: 'outside-only', pretendToBeVisual: true,
   });
   t.after(() => dom.window.close());
@@ -19,7 +20,10 @@ async function bootStore(t, { nativeCatalog = null } = {}) {
   const errors = [];
   w.addEventListener('error', (event) => { errors.push(event.error); event.preventDefault(); });
   w.matchMedia = () => ({ matches: false, addEventListener() {} });
-  if (nativeCatalog) w.AstorNative = { getCatalog: () => JSON.stringify(nativeCatalog) };
+  if (isNative) w.AstorNative = {
+    getCatalog: () => nativeCatalog === null ? '' : JSON.stringify(nativeCatalog),
+    getFallbackCatalog: () => fallbackCatalog === null ? '' : JSON.stringify(fallbackCatalog),
+  };
   w.fetch = async (url) => ({
     ok: true,
     json: async () => url === '/api/store' ? { ok: true, ...catalog, revision: 'test-revision' } : catalog,
@@ -59,6 +63,12 @@ test('the APK bridge loads the live catalog without a browser CORS request', asy
   const { doc } = await bootStore(t, { nativeCatalog: liveCatalog });
   assert.equal(doc.querySelectorAll('.app-card').length, catalog.items.length + 1);
   assert.ok([...doc.querySelectorAll('.card-title')].some((card) => card.textContent === 'Native Live App'));
+});
+
+test('the APK reads its bundled catalog when the live request is unavailable', async (t) => {
+  const { doc } = await bootStore(t, { nativeCatalog: {}, fallbackCatalog: catalog });
+  assert.equal(doc.querySelectorAll('.app-card').length, catalog.items.length);
+  assert.ok(doc.querySelector('#sync-status').classList.contains('is-offline'));
 });
 
 test('the top download button uses the browser install prompt when it is available', async (t) => {

@@ -340,9 +340,17 @@
       // The static file is an offline fallback and also makes the store usable
       // when a serverless API is briefly unavailable.
       try {
-        const response = await fetch(FALLBACK_CATALOG_URL, { cache: 'no-store' });
-        if (!response.ok) throw new Error(`fallback-${response.status}`);
-        payload = normalizePayload(await response.json());
+        if (NATIVE_BRIDGE && typeof NATIVE_BRIDGE.getFallbackCatalog === 'function') {
+          // WebView file: pages cannot reliably fetch sibling files. Read the
+          // bundled JSON through Android instead, so offline mode is real.
+          const raw = NATIVE_BRIDGE.getFallbackCatalog();
+          if (!raw) throw new Error('native-fallback-empty');
+          payload = normalizePayload(JSON.parse(raw));
+        } else {
+          const response = await fetch(FALLBACK_CATALOG_URL, { cache: 'no-store' });
+          if (!response.ok) throw new Error(`fallback-${response.status}`);
+          payload = normalizePayload(await response.json());
+        }
         state.offline = true;
       } catch (fallbackError) {
         state.offline = true;

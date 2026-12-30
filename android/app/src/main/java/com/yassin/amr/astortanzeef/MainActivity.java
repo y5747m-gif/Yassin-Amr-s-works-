@@ -118,17 +118,46 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** The only native capability exposed to JavaScript is reading the public catalog. */
-    public static class NativeBridge {
+    /** The only native capabilities exposed to JavaScript are public catalog reads. */
+    public class NativeBridge {
         @JavascriptInterface
         public String getCatalog() {
             return fetchCatalog();
         }
 
         @JavascriptInterface
+        public String getFallbackCatalog() {
+            InputStream input = null;
+            try {
+                input = MainActivity.this.getAssets().open("store/catalog.json");
+                return readCatalog(input);
+            } catch (IOException | RuntimeException exception) {
+                return "";
+            } finally {
+                if (input != null) {
+                    try { input.close(); } catch (IOException ignored) { }
+                }
+            }
+        }
+
+        @JavascriptInterface
         public String getCatalogUrl() {
             return CATALOG_URL;
         }
+    }
+
+    private static String readCatalog(InputStream input) throws IOException {
+        if (input == null) return "";
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
+        int total = 0;
+        int count;
+        while ((count = input.read(buffer)) != -1) {
+            total += count;
+            if (total > 4 * 1024 * 1024) return "";
+            output.write(buffer, 0, count);
+        }
+        return new String(output.toByteArray(), StandardCharsets.UTF_8);
     }
 
     private static String fetchCatalog() {
@@ -143,18 +172,11 @@ public class MainActivity extends Activity {
             int status = connection.getResponseCode();
             if (status < 200 || status >= 300) return "";
             InputStream input = connection.getInputStream();
-            if (input == null) return "";
-            ByteArrayOutputStream output = new ByteArrayOutputStream();
-            byte[] buffer = new byte[8192];
-            int total = 0;
-            int count;
-            while ((count = input.read(buffer)) != -1) {
-                total += count;
-                if (total > 4 * 1024 * 1024) return "";
-                output.write(buffer, 0, count);
+            try {
+                return readCatalog(input);
+            } finally {
+                if (input != null) input.close();
             }
-            input.close();
-            return new String(output.toByteArray(), StandardCharsets.UTF_8);
         } catch (IOException | RuntimeException exception) {
             // The JavaScript layer falls back to the catalog bundled in assets.
             return "";

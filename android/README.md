@@ -8,7 +8,9 @@ It has no third-party Android dependencies.
 - `MainActivity` exposes a narrow `AstorNative.getCatalog()` bridge. It retrieves
   `https://yassin-amr-s-works.vercel.app/api/store` with an HTTPS `HttpURLConnection`;
   the web app uses that response instead of a cross-origin browser request.
-- If the live catalog cannot be reached, the bundled `catalog.json` is used.
+- If the live catalog cannot be reached, `AstorNative.getFallbackCatalog()` reads the
+  bundled `catalog.json` directly from APK assets. This avoids relying on `fetch`
+  from a `file:` WebView page and keeps offline mode functional.
 - External app links open in the phone browser; the store itself stays in the app.
 
 ## Build
