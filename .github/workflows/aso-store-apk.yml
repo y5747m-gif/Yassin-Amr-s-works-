@@ -41,7 +41,10 @@ jobs:
           set -e
           cat /tmp/aso-gradle.log
           if [ "$status" -ne 0 ]; then
-            summary=$(tail -n 25 /tmp/aso-gradle.log | tr '\r\n' '  ' | sed 's/%/%25/g')
+            summary=$(grep -E -B 4 -A 10 'What went wrong|FAILURE:|Caused by:|Could not|Failed|error:|Error:' /tmp/aso-gradle.log | tail -n 80 | tr '\r\n' '  ' | sed 's/%/%25/g')
+            if [ -z "$summary" ]; then
+              summary=$(tail -n 25 /tmp/aso-gradle.log | tr '\r\n' '  ' | sed 's/%/%25/g')
+            fi
             echo "::error title=APK build failed::${summary}"
             exit "$status"
           fi
