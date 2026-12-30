@@ -15,3 +15,5 @@ node_modules/
 # Local Android builds and downloaded release artifacts (not source)
 dist/
 *.apk
+# The distributable APK is intentionally public so the store can link to it.
+!public/Astor-Tanzeef.apk

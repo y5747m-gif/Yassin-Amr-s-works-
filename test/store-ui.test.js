@@ -71,14 +71,14 @@ test('the APK reads its bundled catalog when the live request is unavailable', a
   assert.ok(doc.querySelector('#sync-status').classList.contains('is-offline'));
 });
 
-test('the top download button uses the browser install prompt when it is available', async (t) => {
+test('the PWA option uses the browser install prompt when it is available', async (t) => {
   const { w, doc } = await bootStore(t);
   let prompted = 0;
   const installEvent = new w.Event('beforeinstallprompt', { cancelable: true });
   installEvent.prompt = async () => { prompted += 1; };
   installEvent.userChoice = Promise.resolve({ outcome: 'accepted' });
   w.dispatchEvent(installEvent);
-  doc.querySelector('.header-download').click();
+  doc.querySelector('[data-pwa-install]').click();
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(prompted, 1);
 });

@@ -180,18 +180,21 @@ including three source-only entries where no homepage was published), plus the
 existing Nova OS portfolio site. Cards are sorted A–Z in the active language, with
 search, category filters, separate English/Arabic font stacks and RTL support.
 
-The top **Download / Install** button uses the browser install prompt when available
-and otherwise shows phone installation instructions. The manifest and service worker
+The top **Download APK** button links to the native Android package. A separate
+**Install as PWA** option uses the browser install prompt when available and
+otherwise shows phone installation instructions. The manifest and service worker
 make it an installable PWA with an offline fallback. The store polls `/api/store`
 when opened, focused and every 30 seconds; that endpoint overlays the same published
 projects and visibility settings as Pixelio, so a new owner-added website appears in
 the store without a duplicate card. Edits and new entries in `public/js/views/sites.js`
 are read by the same endpoint as well.
 
-For a native APK, use an Android WebView wrapper whose start URL is the deployed
-**`/store/`** URL. It consumes the same `/api/store` feed and therefore receives the
-same updates as the website and installed PWA. No signed APK binary is checked into
-this repository; build and sign that wrapper with a JDK/Android SDK release pipeline.
+A debug-signed native APK is included at **`public/Astor-Tanzeef.apk`**. It is an
+Android WebView shell for the bundled bilingual store, with an offline catalog read
+directly from APK assets and a native HTTPS bridge to the same live `/api/store`
+feed. Rebuild it with the Gradle configuration in `android/` or the workflow in
+`.github/workflows/astor-apk.yml`; use a separate release keystore for production
+signing.
 
 ## 🧩 How the page is built
 
