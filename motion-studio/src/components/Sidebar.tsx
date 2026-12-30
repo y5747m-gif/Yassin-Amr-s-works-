@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import { useStore, useT } from '../hooks';
-import { addLayer, insertTemplate, deleteTemplate, groupSelected, duplicateSelected, deleteSelected, toast, setTool, getState } from '../store';
-import { makeMedia, makeShape, makeText } from '../model';
+import { addLayer, insertTemplate, deleteTemplate, groupSelected, duplicateSelected, deleteSelected, toast, setTool, getState, applyPresetById, clearEffects } from '../store';
+import { PRESETS, PRESET_CATS } from '../presets';
+import { makeAudio, makeMedia, makeShape, makeText } from '../model';
 import { importAsset } from '../media';
 import { iconPoints, SHAPE_KINDS } from '../geometry';
 import type { ShapeKind } from '../types';
@@ -12,18 +13,23 @@ export function Sidebar() {
   const templates = useStore((s) => s.templates);
   const selection = useStore((s) => s.selection);
   const tool = useStore((s) => s.tool);
+  const lang = useStore((s) => s.lang);
   const imgRef = useRef<HTMLInputElement>(null);
   const vidRef = useRef<HTMLInputElement>(null);
+  const audRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
-  const onFile = async (file: File | undefined, kind: 'image' | 'video') => {
+  const onFile = async (file: File | undefined, kind: 'image' | 'video' | 'audio') => {
     if (!file) return;
     setBusy(true);
     try {
       const a = await importAsset(file);
       const s = getState();
-      const layer = makeMedia(s.project, a.kind, a.id, a.w || 800, a.h || 600, a.duration, file.name.replace(/\.[^.]+$/, ''));
-      layer.kind = kind;
+      const name = file.name.replace(/\.[^.]+$/, '');
+      const layer = a.kind === 'audio'
+        ? makeAudio(s.project, a.id, a.duration, name)
+        : makeMedia(s.project, a.kind, a.id, a.w || 800, a.h || 600, a.duration, name);
+      void kind;
       addLayer(layer);
       toast(t('imported'));
     } catch {
@@ -43,10 +49,12 @@ export function Sidebar() {
           <button onClick={() => addLayer(makeText(getState().project, 'Text'))}>+ {t('addText')}</button>
           <button onClick={() => imgRef.current?.click()} disabled={busy}>+ {t('addImage')}</button>
           <button onClick={() => vidRef.current?.click()} disabled={busy}>+ {t('addVideo')}</button>
+          <button onClick={() => audRef.current?.click()} disabled={busy}>+ {t('addAudio')}</button>
           <button className={tool === 'pen' ? 'on' : ''} onClick={() => setTool(tool === 'pen' ? 'select' : 'pen')}>✎ {t('pen')}</button>
         </div>
         <input ref={imgRef} type="file" accept="image/*" hidden onChange={(e) => { void onFile(e.target.files?.[0], 'image'); e.target.value = ''; }} />
         <input ref={vidRef} type="file" accept="video/*" hidden onChange={(e) => { void onFile(e.target.files?.[0], 'video'); e.target.value = ''; }} />
+        <input ref={audRef} type="file" accept="audio/*" hidden onChange={(e) => { void onFile(e.target.files?.[0], 'audio'); e.target.value = ''; }} />
       </section>
 
       <section>
@@ -58,6 +66,24 @@ export function Sidebar() {
             </button>
           ))}
         </div>
+      </section>
+
+      <section>
+        <h4>{t('presets')}</h4>
+        {!selection.length && <p className="muted small">{t('presetsNone')}</p>}
+        {PRESET_CATS.map((cat) => (
+          <div key={cat} className="preset-group">
+            <div className="preset-cat">{t('cat_' + cat)}</div>
+            <div className="preset-grid">
+              {PRESETS.filter((p) => p.cat === cat).map((p) => (
+                <button key={p.id} disabled={!selection.length} title={lang === 'ar' ? p.en : p.ar} onClick={() => applyPresetById(p.id)}>
+                  {lang === 'ar' ? p.ar : p.en}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+        <button className="danger wide" disabled={!selection.length} onClick={() => clearEffects()}>{t('clearEffects')}</button>
       </section>
 
       <section>

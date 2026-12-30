@@ -3,6 +3,7 @@ import { Toolbar } from './components/Toolbar';
 import { Sidebar } from './components/Sidebar';
 import { Preview } from './components/Preview';
 import { Timeline } from './components/Timeline';
+import { GraphEditor } from './components/GraphEditor';
 import { Inspector } from './components/Inspector';
 import { useStore, useT } from './hooks';
 import {
@@ -15,6 +16,7 @@ export default function App() {
   const project = useStore((s) => s.project);
   const lang = useStore((s) => s.lang);
   const toastMsg = useStore((s) => s.toast);
+  const view = useStore((s) => s.view);
 
   useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'; }, [lang]);
 
@@ -25,9 +27,9 @@ export default function App() {
 
   // load media for every asset in the project
   useEffect(() => {
-    const kinds = new Map<string, 'image' | 'video'>();
+    const kinds = new Map<string, 'image' | 'video' | 'audio'>();
     const walk = (layers: typeof project.layers) => layers.forEach((l) => {
-      if (l.media) kinds.set(l.media.assetId, l.kind === 'video' ? 'video' : 'image');
+      if (l.media) kinds.set(l.media.assetId, l.kind === 'video' ? 'video' : l.kind === 'audio' ? 'audio' : 'image');
       if (l.children) walk(l.children);
     });
     walk(project.layers);
@@ -74,7 +76,7 @@ export default function App() {
       if (mod && k === 'c') { e.preventDefault(); copySelected(); return; }
       if (mod && k === 'v') { e.preventDefault(); pasteClipboard(); return; }
       if (e.key === ' ') { e.preventDefault(); ensureAudio(); togglePlay(); return; }
-      if (e.key === 'Delete' || e.key === 'Backspace') { if (getState().tool === 'select') { e.preventDefault(); deleteSelected(); } return; }
+      if (e.key === 'Delete' || e.key === 'Backspace') { if (getState().tool === 'select' && !getState().nodeMode) { e.preventDefault(); deleteSelected(); } return; }
       if (k === 'v') setTool('select');
       if (k === 'p') setTool(getState().tool === 'pen' ? 'select' : 'pen');
       if (k === 's' && !mod) splitAtPlayhead();
@@ -94,7 +96,7 @@ export default function App() {
         <Sidebar />
         <main className="center">
           <Preview />
-          <Timeline />
+          {view === 'graph' ? <GraphEditor /> : <Timeline />}
         </main>
         <Inspector />
       </div>

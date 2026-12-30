@@ -5,7 +5,7 @@ const ar: Record<string, string> = {
   export: 'تصدير فيديو', exportPng: 'حفظ الإطار PNG', undo: 'تراجع', redo: 'إعادة',
   select: 'تحديد (V)', pen: 'قلم المسار (P)', play: 'تشغيل', pause: 'إيقاف', loop: 'تكرار',
   autoKey: 'تسجيل تلقائي للمفاتيح', zoom: 'تكبير الخط الزمني', lang: 'English',
-  library: 'المكتبة', addText: 'نص', addImage: 'صورة', addVideo: 'فيديو', shapes: 'الأشكال الهندسية',
+  library: 'المكتبة', addText: 'نص', addImage: 'صورة', addVideo: 'فيديو', addAudio: 'صوت', shapes: 'الأشكال الهندسية',
   groupComp: 'تجميع في تركيبة', ungroup: 'فك التركيبة', saveTemplate: 'حفظ كقالب',
   templates: 'القوالب والتراكيب', noTemplates: 'لا توجد قوالب بعد', insertTemplate: 'إدراج',
   enterComp: 'فتح التركيبة', exitComp: 'رجوع', split: 'قص عند المؤشر (S)', duplicate: 'نسخ (Ctrl+D)',
@@ -37,6 +37,7 @@ const ar: Record<string, string> = {
   easeLinear: 'خطي', easeIn: 'تسارع', easeOut: 'تباطؤ', easeInOut: 'تسارع وتباطؤ',
   easeOutBack: 'ارتداد', easeHold: 'ثابت',
   ready: 'جاهز', loading: 'جارٍ التحميل…', deleteConfirm: 'حذف العناصر المحددة؟',
+  timeline: 'الخط الزمني', graph: 'المنحنيات', graphEmpty: 'حدد عنصراً عليه مفاتيح حركة (◆) لعرض منحنياته هنا.', graphHint: 'اسحب النقاط · نقر مزدوج لإضافة مفتاح', graphSelectKey: 'انقر نقطة لتعديلها أو اختر نوع الحركة لكل مقطع.', value: 'القيمة', current: 'القيمة الحالية', presets: 'الافكتات الجاهزة', presetsNone: 'حدد عنصراً لتطبيق الافكتات', clearEffects: 'إزالة كل الافكتات', nodeEdit: 'تحرير نقاط المسار', nodeHint: 'اسحب النقطة أو المقبض · نقر مزدوج على الخط لإضافة نقطة · Delete لحذف النقطة المحددة', exportFast: 'تصدير سريع (MP4)', exportRealtime: 'تصدير بالوقت الفعلي (احتياطي)', exportWait: 'جارٍ الترميز…', noAudioCodec: 'المتصفح لا يدعم الترميز السريع، سيُستخدم التصدير بالوقت الفعلي', volKeys: 'الصوت (مفاتيح)',
   yes: 'نعم',
 };
 
@@ -45,7 +46,7 @@ const en: Record<string, string> = {
   export: 'Export video', exportPng: 'Save frame PNG', undo: 'Undo', redo: 'Redo',
   select: 'Select (V)', pen: 'Pen path (P)', play: 'Play', pause: 'Pause', loop: 'Loop',
   autoKey: 'Auto-keyframe', zoom: 'Timeline zoom', lang: 'عربي',
-  library: 'Library', addText: 'Text', addImage: 'Image', addVideo: 'Video', shapes: 'Shapes',
+  library: 'Library', addText: 'Text', addImage: 'Image', addVideo: 'Video', addAudio: 'Audio', shapes: 'Shapes',
   groupComp: 'Group into composition', ungroup: 'Ungroup', saveTemplate: 'Save as template',
   templates: 'Templates & compositions', noTemplates: 'No templates yet', insertTemplate: 'Insert',
   enterComp: 'Open composition', exitComp: 'Back', split: 'Split at playhead (S)', duplicate: 'Duplicate (Ctrl+D)',
@@ -77,6 +78,7 @@ const en: Record<string, string> = {
   easeLinear: 'Linear', easeIn: 'Ease in', easeOut: 'Ease out', easeInOut: 'Ease in-out',
   easeOutBack: 'Overshoot', easeHold: 'Hold',
   ready: 'Ready', loading: 'Loading…', deleteConfirm: 'Delete selected layers?',
+  timeline: 'Timeline', graph: 'Graph', graphEmpty: 'Select a layer with keyframes (◆) to see its curves here.', graphHint: 'Drag points · double-click to add a key', graphSelectKey: 'Click a point to edit it, or pick an easing per segment.', value: 'Value', current: 'Current value', presets: 'Ready-made effects', presetsNone: 'Select a layer to apply effects', clearEffects: 'Remove all effects', nodeEdit: 'Edit path points', nodeHint: 'Drag a point or handle · double-click the outline to add a point · Delete removes the selected point', exportFast: 'Fast export (MP4)', exportRealtime: 'Real-time export (fallback)', exportWait: 'Encoding…', noAudioCodec: 'This browser cannot encode fast; real-time export will be used', volKeys: 'Volume (keys)',
   yes: 'Yes',
 };
 

@@ -160,3 +160,29 @@ input[type=range] { width: 110px; accent-color: var(--accent); vertical-align: m
   padding: 0; margin: 0; font-weight: 700; direction: inherit; min-height: 0; color: #fff;
 }
 .tl-bar.locked { cursor: not-allowed; }
+
+/* ---- presets, graph editor, node editing, progress ---- */
+.preset-group { margin-bottom: 8px; }
+.preset-cat { font-size: 11px; color: var(--accent2); margin: 6px 0 4px; }
+.preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.preset-grid button { font-size: 12px; padding: 4px 6px; min-height: 28px; }
+.wide { width: 100%; }
+.graph { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--panel); border-top: 1px solid var(--line); }
+.graph-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+.graph-tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+.graph-tabs button { min-height: 26px; font-size: 12px; }
+.graph-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 230px; }
+.graph-plot { position: relative; margin: 14px; background: #0a0d13; border: 1px solid var(--line); border-radius: 10px; touch-action: none; cursor: crosshair; }
+.graph-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.graph-svg .axis { stroke: #2a3347; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.graph-svg .curve { fill: none; stroke: var(--accent2); stroke-width: 2; }
+.playhead-g { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--danger); pointer-events: none; }
+.gkey { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--warn); border: 2px solid #0a0d13; cursor: grab; touch-action: none; }
+.gkey.sel { background: #ff6b9a; box-shadow: 0 0 0 3px rgba(255,107,154,.35); }
+.graph-side { padding: 10px; overflow: auto; display: flex; flex-direction: column; gap: 8px; border-inline-start: 1px solid var(--line); }
+.graph-empty { padding: 20px; }
+.seg-list { display: flex; flex-direction: column; gap: 4px; }
+.seg .field { grid-template-columns: 1fr 120px; }
+.progress { height: 10px; background: #0b0f17; border-radius: 99px; overflow: hidden; border: 1px solid var(--line); }
+.progress > div { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width .2s; }
+@media (max-width: 900px) { .graph-body { grid-template-columns: 1fr; } }

@@ -5,6 +5,7 @@ import { sampleKeys, ease, valueAt, clamp } from '../animate';
 import * as M from '../model';
 import { unitPoints, SHAPE_KINDS } from '../geometry';
 import { dicts, translate } from '../i18n';
+import { PRESETS, applyPresetToLayer, findPreset } from '../presets';
 
 describe('keyframes & easing', () => {
   it('interpolates linearly and clamps outside the track', () => {
@@ -105,5 +106,44 @@ describe('translations', () => {
   it('translate falls back to the key name', () => {
     expect(translate('en', 'nope')).toBe('nope');
     expect(translate('ar', 'undo')).not.toBe('undo');
+  });
+});
+
+describe('effect presets', () => {
+  const layer = () => M.makeLayer('text', 'T', { duration: 6, x: 100, y: 200, scale: 1, opacity: 1, text: { content: 'x', font: 'sans-serif', size: 40, color: '#fff', bold: false, italic: false, align: 'center', strokeColor: '#000', strokeWidth: 0, rtl: false, lineHeight: 1.2 } });
+  it('has at least 50 presets with unique ids and both labels', () => {
+    expect(PRESETS.length).toBeGreaterThanOrEqual(50);
+    expect(new Set(PRESETS.map((p) => p.id)).size).toBe(PRESETS.length);
+    for (const p of PRESETS) { expect(p.ar.length).toBeGreaterThan(0); expect(p.en.length).toBeGreaterThan(0); }
+  });
+  it('builds valid, time-ordered keyframes for every preset', () => {
+    for (const p of PRESETS) {
+      const l = layer();
+      const b = p.build(l);
+      for (const ks of Object.values(b.keys)) {
+        expect(ks!.length).toBeGreaterThan(0);
+        for (let i = 1; i < ks!.length; i++) expect(ks![i].t).toBeGreaterThanOrEqual(ks![i - 1].t);
+        for (const k of ks!) expect(Number.isFinite(k.v)).toBe(true);
+      }
+    }
+  });
+  it('fade-in starts invisible and ends at the base opacity', () => {
+    const l = layer();
+    const b = findPreset('fadeIn')!.build(l);
+    expect(sampleKeys(b.keys.opacity, 0, 1)).toBe(0);
+    expect(sampleKeys(b.keys.opacity, 5, 1)).toBe(1);
+  });
+  it('slide-up keeps the layer at its base position at the end', () => {
+    const l = layer();
+    const b = findPreset('slideUp')!.build(l);
+    expect(sampleKeys(b.keys.y, 0, 0)).toBe(200 + 160);
+    expect(sampleKeys(b.keys.y, 5, 0)).toBe(200);
+  });
+  it('applyPresetToLayer merges keys and effects without losing others', () => {
+    const l = layer();
+    const out = applyPresetToLayer(l, findPreset('neonGlow')!.build(l));
+    expect(out.fx.shadow.on).toBe(true);
+    expect(out.fx.shadow.color).toBe('#4fd1ff');
+    expect(out.text).toEqual(l.text);
   });
 });

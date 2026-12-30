@@ -74,7 +74,7 @@ function applyShadow(ctx: CanvasRenderingContext2D, l: Layer) {
 }
 
 function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, parentT: number, depth: number) {
-  if (!l.visible) return;
+  if (!l.visible || l.kind === 'audio') return;
   const lt = parentT - l.start;
   if (lt < 0 || lt >= l.duration) return;
   const M = layerMatrix(l, lt);
@@ -146,7 +146,7 @@ function drawLayer(ctx: CanvasRenderingContext2D, l: Layer, parentT: number, dep
     const entry = peekMedia(l.media.assetId);
     const { w, h } = layerSize(l, lt);
     if (entry && (entry.kind === 'image' || (entry.el as HTMLVideoElement).readyState >= 2)) {
-      ctx.drawImage(entry.el, -w / 2, -h / 2, w, h);
+      ctx.drawImage(entry.el as CanvasImageSource, -w / 2, -h / 2, w, h);
     } else {
       ctx.setLineDash([12, 8]);
       ctx.lineWidth = 3;
@@ -175,10 +175,10 @@ export function syncMedia(layers: Layer[], parentT: number, playing: boolean, fo
     const lt = parentT - l.start;
     const active = !forceInactive && l.visible && lt >= 0 && lt < l.duration;
     if (l.kind === 'comp') { syncMedia(l.children ?? [], lt, playing, !active); continue; }
-    if (l.kind !== 'video' || !l.media) continue;
+    if ((l.kind !== 'video' && l.kind !== 'audio') || !l.media) continue;
     const entry = peekMedia(l.media.assetId);
-    if (!entry || entry.kind !== 'video') continue;
-    const el = entry.el as HTMLVideoElement;
+    if (!entry || entry.kind === 'image') continue;
+    const el = entry.el as HTMLMediaElement;
     if (!active) { if (!el.paused) el.pause(); continue; }
     const target = l.media.inPoint + lt;
     el.volume = clamp(valueAt(l, 'volume', lt), 0, 1);
@@ -212,7 +212,7 @@ export function ancestorMatrix(layers: Layer[], path: string[], time: number): {
 export function hitTest(list: Layer[], px: number, py: number, parentT: number, tol = 4): string | null {
   for (let i = list.length - 1; i >= 0; i--) {
     const l = list[i];
-    if (!l.visible || l.locked && false) continue;
+    if (!l.visible || l.kind === 'audio') continue;
     const lt = parentT - l.start;
     if (lt < 0 || lt >= l.duration) continue;
     const q = layerMatrix(l, lt).inverse().transformPoint(new DOMPoint(px, py));

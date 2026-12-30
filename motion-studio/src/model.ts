@@ -56,6 +56,14 @@ export function makeText(p: Project, content: string): Layer {
   });
 }
 
+export function makeAudio(p: Project, assetId: string, duration: number, name: string): Layer {
+  return makeLayer('audio', name, {
+    x: p.width / 2, y: p.height / 2, w: 0, h: 0,
+    duration: Math.max(0.5, Math.min(duration || 5, 3600)),
+    media: { assetId, inPoint: 0, natW: 0, natH: 0, muted: false, volume: 1 },
+  });
+}
+
 export function makeMedia(
   p: Project, kind: 'image' | 'video', assetId: string,
   natW: number, natH: number, duration: number, name: string,

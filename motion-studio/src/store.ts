@@ -1,5 +1,6 @@
 // Editor state, history (undo/redo) and all project mutations.
-import type { AnimProp, Keyframe, Lang, Layer, PathPoint, Project, Template, Tool } from './types';
+import type { AnimProp, Keyframe, Lang, Layer, PathPoint, Project, Template, Tool, View } from './types';
+import { applyPresetToLayer, findPreset, type Built } from './presets';
 import {
   cloneTree, ctxList, ctxOffset, findLayer, makeLayer, mapCtx, starterProject, uid, updateTree,
 } from './model';
@@ -24,6 +25,11 @@ export interface EditorState {
   exporting: boolean;
   penPts: PathPoint[];
   toast: string;
+  view: View; // timeline or graph editor
+  graphProp: AnimProp | null;
+  nodeMode: boolean; // edit path anchors / handles of the selected path
+  nodeSel: number | null;
+  exportProgress: number; // 0..1 during offline export
 }
 
 const saved = loadProject();
@@ -45,6 +51,11 @@ let state: EditorState = {
   exporting: false,
   penPts: [],
   toast: '',
+  view: 'timeline',
+  graphProp: null,
+  nodeMode: false,
+  nodeSel: null,
+  exportProgress: 0,
 };
 
 const listeners = new Set<() => void>();
@@ -512,4 +523,115 @@ export function pasteClipboard() {
   const items = clipboard.map((c) => ({ ...cloneTree(c), start: c.start - base + at }));
   commit((p) => ({ ...p, layers: mapCtx(p.layers, s.editPath, (list) => [...list, ...items]) }));
   setState({ selection: items.map((i) => i.id) });
+}
+
+// ---------- effect presets ----------
+export function applyPresetById(presetId: string, targetId?: string) {
+  const s = state;
+  const preset = findPreset(presetId);
+  const id = targetId ?? s.selection[0];
+  if (!preset || !id) { toast('—'); return; }
+  const layer = findLayer(s.project.layers, id);
+  if (!layer) return;
+  const built: Built = preset.build(layer);
+  commit((p) => ({ ...p, layers: updateTree(p.layers, id, (l) => applyPresetToLayer(l, built)) }));
+}
+
+/** Remove all keyframes and reset static effects of the selected layer. */
+export function clearEffects() {
+  const id = state.selection[0];
+  if (!id) return;
+  commit((p) => ({
+    ...p,
+    layers: updateTree(p.layers, id, (l) => ({ ...l, keys: {}, fx: { ...l.fx, blur: 0, brightness: 100, contrast: 100, saturate: 100, hue: 0, grayscale: 0, sepia: 0, invert: 0, blend: 'source-over', shadow: { ...l.fx.shadow, on: false } } })),
+  }));
+}
+
+// ---------- graph editor (keyframe editing) ----------
+export function updateKey(id: string, prop: AnimProp, idx: number, patch: { t?: number; v?: number; e?: Keyframe['e'] }, record = true) {
+  commit((p) => ({
+    ...p,
+    layers: updateTree(p.layers, id, (l) => {
+      const ks = [...(l.keys[prop] ?? [])];
+      if (!ks[idx]) return l;
+      const cur = ks[idx];
+      ks[idx] = { ...cur, ...patch, t: Math.max(0, patch.t ?? cur.t) };
+      return { ...l, keys: { ...l.keys, [prop]: ks } };
+    }),
+  }), record);
+}
+
+export function sortKeys(id: string, prop: AnimProp) {
+  commit((p) => ({
+    ...p,
+    layers: updateTree(p.layers, id, (l) => {
+      const ks = l.keys[prop];
+      if (!ks) return l;
+      return { ...l, keys: { ...l.keys, [prop]: [...ks].sort((a, b) => a.t - b.t) } };
+    }),
+  }), false);
+}
+
+export function removeKey(id: string, prop: AnimProp, idx: number) {
+  commit((p) => ({
+    ...p,
+    layers: updateTree(p.layers, id, (l) => {
+      const ks = (l.keys[prop] ?? []).filter((_, j) => j !== idx);
+      const keys = { ...l.keys };
+      if (ks.length) keys[prop] = ks; else delete keys[prop];
+      return { ...l, keys };
+    }),
+  }));
+}
+
+export function addKeyAt(id: string, prop: AnimProp, t: number, v: number) {
+  commit((p) => ({
+    ...p,
+    layers: updateTree(p.layers, id, (l) => {
+      const ks = [...(l.keys[prop] ?? [])];
+      const i = ks.findIndex((k) => Math.abs(k.t - t) < 0.001);
+      if (i >= 0) ks[i] = { ...ks[i], v };
+      else ks.push({ t: Math.max(0, t), v, e: 'easeInOut' });
+      return { ...l, keys: { ...l.keys, [prop]: ks.sort((a, b) => a.t - b.t) } };
+    }),
+  }));
+}
+
+export function setView(view: View) { setState({ view }); }
+export function setGraphProp(graphProp: AnimProp | null) { setState({ graphProp }); }
+export function setNodeMode(nodeMode: boolean) { setState({ nodeMode, nodeSel: null, tool: 'select', penPts: [] }); }
+export function setNodeSel(nodeSel: number | null) { setState({ nodeSel }); }
+
+// ---------- path node editing ----------
+/** Replace a path's anchors (layer-local coordinates). */
+export function setPathPoints(id: string, points: PathPoint[], record = false) {
+  commit((p) => ({
+    ...p,
+    layers: updateTree(p.layers, id, (l) => (l.shape ? { ...l, shape: { ...l.shape, points } } : l)),
+  }), record);
+}
+
+/** Re-centre a path on its anchors' bounding box, keeping it in the same place on screen. */
+export function rebasePath(id: string, record = true) {
+  const s = state;
+  const layer = findLayer(s.project.layers, id);
+  if (!layer?.shape || !layer.shape.points.length) return;
+  const pts = layer.shape.points;
+  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+  const lt = localTimeOf(s, layer);
+  const r = valueAt(layer, 'rotation', lt), sc = valueAt(layer, 'scale', lt);
+  const shift = new DOMMatrix().rotate(r).scale(sc).transformPoint(new DOMPoint(cx, cy));
+  commit((p) => ({
+    ...p,
+    layers: updateTree(p.layers, id, (l) => ({
+      ...l,
+      x: l.x + shift.x,
+      y: l.y + shift.y,
+      w: Math.max(2, maxX - minX),
+      h: Math.max(2, maxY - minY),
+      shape: { ...l.shape!, points: pts.map((q) => ({ ...q, x: q.x - cx, y: q.y - cy })) },
+    })),
+  }), record);
 }

@@ -125,7 +125,15 @@ export function Inspector() {
         {layer.kind === 'comp' && <button onClick={() => ungroupSelected()}>{t('ungroup')}</button>}
       </div>
 
-      <Section title={t('transform')}>
+      {layer.kind === 'audio' && layer.media && (
+        <Section title={t('media')}>
+          <AnimRow layer={layer} prop="volume" label={`${t('volume')} %`} scale={100} min={0} max={100} />
+          <label className="check"><input type="checkbox" checked={layer.media.muted} onChange={(e) => setMuted(layer.id, e.target.checked)} />{t('muted')}</label>
+          <p className="muted small">{t('inPoint')}: {layer.media.inPoint.toFixed(2)}s · {t('volKeys')}</p>
+        </Section>
+      )}
+
+      {layer.kind !== 'audio' && <Section title={t('transform')}>
         <AnimRow layer={layer} prop="x" label={t('x')} step={1} />
         <AnimRow layer={layer} prop="y" label={t('y')} step={1} />
         {layer.kind !== 'comp' && layer.kind !== 'text' && (
@@ -137,7 +145,7 @@ export function Inspector() {
         <AnimRow layer={layer} prop="scale" label={`${t('scale')} %`} scale={100} step={1} min={0} />
         <AnimRow layer={layer} prop="rotation" label={`${t('rotation')}°`} step={1} />
         <AnimRow layer={layer} prop="opacity" label={`${t('opacity')} %`} scale={100} min={0} max={100} />
-      </Section>
+      </Section>}
 
       {layer.kind === 'shape' && layer.shape && (
         <Section title={t('shape')}>
@@ -190,7 +198,7 @@ export function Inspector() {
         </Section>
       )}
 
-      <Section title={t('effects')} open={false}>
+      {layer.kind !== 'audio' && <Section title={t('effects')} open={false}>
         <AnimRow layer={layer} prop="blur" label={t('blur')} min={0} />
         <AnimRow layer={layer} prop="brightness" label={t('brightness')} min={0} />
         <AnimRow layer={layer} prop="contrast" label={t('contrast')} min={0} />
@@ -213,12 +221,12 @@ export function Inspector() {
             <label className="field"><span>{t('shadowColor')}</span><input type="color" value={layer.fx.shadow.color} onChange={(e) => patchShadow(layer.id, { color: e.target.value })} /></label>
           </>
         )}
-      </Section>
+      </Section>}
 
-      <Section title={`${t('keyframes')} (${keyedProps.length})`} open={keyedProps.length > 0}>
+      {layer.kind !== 'audio' && <Section title={`${t('keyframes')} (${keyedProps.length})`} open={keyedProps.length > 0}>
         {keyedProps.length === 0 && <p className="muted small">{t('keyHint')}</p>}
         {keyedProps.map((p) => <KeyList key={p} layer={layer} prop={p} />)}
-      </Section>
+      </Section>}
     </aside>
   );
 }

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useStore, useT } from '../hooks';
-import { getState, setState, togglePlay, undo, redo, setLang, replaceProject, toast } from '../store';
-import { fmtTime, makeProject } from '../model';
+import { getState, setState, togglePlay, undo, redo, setLang, replaceProject, toast, setView, setNodeMode } from '../store';
+import { fmtTime, makeProject, findLayer } from '../model';
 import { buildBundle, readBundle } from '../storage';
 import { ProjectDialog, ExportDialog } from './Dialogs';
 
@@ -15,6 +15,9 @@ export function Toolbar() {
   const autoKey = useStore((s) => s.autoKey);
   const lang = useStore((s) => s.lang);
   const tool = useStore((s) => s.tool);
+  const view = useStore((s) => s.view);
+  const nodeMode = useStore((s) => s.nodeMode);
+  const selectedPath = useStore((s) => { const id = s.selection[0]; const f = id && s.selection.length === 1 ? findLayer(s.project.layers, id) : undefined; return !!f?.shape && f.shape.kind === 'path'; });
   const past = useStore((s) => s.past.length);
   const future = useStore((s) => s.future.length);
   const [showProject, setShowProject] = useState(false);
@@ -69,7 +72,13 @@ export function Toolbar() {
 
       <div className="group">
         <button className={tool === 'select' ? 'on' : ''} onClick={() => setState({ tool: 'select', penPts: [] })} title={t('select')}>↖</button>
-        <button className={tool === 'pen' ? 'on' : ''} onClick={() => setState({ tool: tool === 'pen' ? 'select' : 'pen', penPts: [] })} title={t('pen')}>✎</button>
+        <button className={tool === 'pen' ? 'on' : ''} onClick={() => setState({ tool: tool === 'pen' ? 'select' : 'pen', penPts: [], nodeMode: false })} title={t('pen')}>✎</button>
+        <button className={nodeMode ? 'on' : ''} disabled={!selectedPath} onClick={() => setNodeMode(!nodeMode)} title={t('nodeEdit')}>◇</button>
+      </div>
+
+      <div className="group">
+        <button className={view === 'timeline' ? 'on' : ''} onClick={() => setView('timeline')}>▤ {t('timeline')}</button>
+        <button className={view === 'graph' ? 'on' : ''} onClick={() => setView('graph')} title={t('graphHint')}>〜 {t('graph')}</button>
       </div>
 
       <div className="transport">

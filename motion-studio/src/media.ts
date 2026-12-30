@@ -3,8 +3,8 @@ import { getState, setState } from './store';
 import { uid } from './model';
 
 export interface MediaEntry {
-  kind: 'image' | 'video';
-  el: HTMLImageElement | HTMLVideoElement;
+  kind: 'image' | 'video' | 'audio';
+  el: HTMLImageElement | HTMLMediaElement;
   w: number;
   h: number;
   duration: number;
@@ -59,8 +59,15 @@ function waitFor(el: HTMLMediaElement, ev: string): Promise<void> {
   });
 }
 
-async function decode(blob: Blob, kind: 'image' | 'video'): Promise<MediaEntry> {
+async function decode(blob: Blob, kind: 'image' | 'video' | 'audio'): Promise<MediaEntry> {
   const url = URL.createObjectURL(blob);
+  if (kind === 'audio') {
+    const el = document.createElement('audio');
+    el.src = url;
+    el.preload = 'auto';
+    await waitFor(el, 'loadedmetadata');
+    return { kind, el, w: 0, h: 0, duration: el.duration };
+  }
   if (kind === 'video') {
     const el = document.createElement('video');
     el.src = url;
@@ -77,8 +84,8 @@ async function decode(blob: Blob, kind: 'image' | 'video'): Promise<MediaEntry> 
 }
 
 /** Store a file as a new asset and decode it. */
-export async function importAsset(file: File): Promise<{ id: string; kind: 'image' | 'video'; w: number; h: number; duration: number }> {
-  const kind: 'image' | 'video' = file.type.startsWith('video') ? 'video' : 'image';
+export async function importAsset(file: File): Promise<{ id: string; kind: 'image' | 'video' | 'audio'; w: number; h: number; duration: number }> {
+  const kind: 'image' | 'video' | 'audio' = file.type.startsWith('audio') ? 'audio' : file.type.startsWith('video') ? 'video' : 'image';
   const id = uid();
   await idbPut(id, file);
   const entry = await decode(file, kind);
@@ -89,7 +96,7 @@ export async function importAsset(file: File): Promise<{ id: string; kind: 'imag
 }
 
 /** Load an asset already in storage into the cache. */
-export function ensureMedia(id: string, kind: 'image' | 'video'): Promise<MediaEntry | null> {
+export function ensureMedia(id: string, kind: 'image' | 'video' | 'audio'): Promise<MediaEntry | null> {
   const hit = cache.get(id);
   if (hit) return Promise.resolve(hit);
   let p = pending.get(id);
@@ -122,8 +129,8 @@ let mixDest: MediaStreamAudioDestinationNode | null = null;
 const sources = new WeakMap<HTMLMediaElement, MediaElementAudioSourceNode>();
 
 function attachAudio(entry: MediaEntry) {
-  if (!audioCtx || !mixDest || entry.kind !== 'video') return;
-  const el = entry.el as HTMLVideoElement;
+  if (!audioCtx || !mixDest || entry.kind === 'image') return;
+  const el = entry.el as HTMLMediaElement;
   if (sources.has(el)) return;
   const src = audioCtx.createMediaElementSource(el);
   src.connect(audioCtx.destination);
@@ -148,4 +155,9 @@ export function ensureAudio(): AudioContext | null {
 
 export function mixStream(): MediaStream | null {
   return mixDest ? mixDest.stream : null;
+}
+
+/** Iterate every decoded media entry (used by export and to pause playback). */
+export function forEachMedia(fn: (id: string, e: MediaEntry) => void) {
+  cache.forEach((e, id) => fn(id, e));
 }

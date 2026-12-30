@@ -83,7 +83,7 @@ export interface Fx {
   shadow: Shadow;
 }
 
-export type LayerKind = 'shape' | 'text' | 'image' | 'video' | 'comp';
+export type LayerKind = 'shape' | 'text' | 'image' | 'video' | 'audio' | 'comp';
 
 export interface Layer {
   id: string;
@@ -132,3 +132,4 @@ export interface Template {
 export type Lang = 'ar' | 'en';
 
 export type Tool = 'select' | 'pen';
+export type View = 'timeline' | 'graph';

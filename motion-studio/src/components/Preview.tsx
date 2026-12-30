@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore, useT } from '../hooks';
-import { getState, setProp, setTool, pushHistory, select, finishPath, setPenPts, patchText, type EditorState } from '../store';
+import { getState, setProp, setTool, pushHistory, select, finishPath, setPenPts, patchText, setPathPoints, rebasePath, setNodeSel, type EditorState } from '../store';
 import { ancestorMatrix, hitTest, layerMatrix, layerSize, renderProject, syncMedia } from '../render';
 import { ctxList, findLayer, ctxOffset } from '../model';
 import { registerPreviewCanvas } from '../export';
 import { valueAt } from '../animate';
 import type { Layer, PathPoint, Project } from '../types';
 
-function drawOverlay(ctx: CanvasRenderingContext2D, project: Project, time: number, selection: string[], editPath: string[], penPts: PathPoint[], unit: number) {
+function drawOverlay(ctx: CanvasRenderingContext2D, project: Project, time: number, selection: string[], editPath: string[], penPts: PathPoint[], unit: number, nodeMode: boolean, nodeSel: number | null) {
   const { M, t } = ancestorMatrix(project.layers, editPath, time);
   const list = ctxList(project.layers, editPath);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -40,6 +40,38 @@ function drawOverlay(ctx: CanvasRenderingContext2D, project: Project, time: numb
       ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
     }
     ctx.restore();
+  }
+  if (nodeMode && selection.length === 1) {
+    const l = list.find((x) => x.id === selection[0]);
+    if (l?.shape && l.shape.kind === 'path') {
+      const lt = t - l.start;
+      ctx.save();
+      ctx.setTransform(M.multiply(layerMatrix(l, lt)));
+      const pts = l.shape.points;
+      ctx.strokeStyle = 'rgba(79,209,255,.6)';
+      ctx.lineWidth = 1.5 * unit;
+      ctx.beginPath();
+      pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+      ctx.stroke();
+      pts.forEach((p, i) => {
+        if (p.hx || p.hy) {
+          ctx.beginPath();
+          ctx.moveTo(p.x - p.hx, p.y - p.hy);
+          ctx.lineTo(p.x + p.hx, p.y + p.hy);
+          ctx.stroke();
+          ctx.fillStyle = '#ffd166';
+          for (const [hx, hy] of [[p.x + p.hx, p.y + p.hy], [p.x - p.hx, p.y - p.hy]]) {
+            ctx.beginPath();
+            ctx.arc(hx, hy, 5 * unit, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.fillStyle = i === nodeSel ? '#ff6b9a' : '#ffffff';
+        const r = 6 * unit;
+        ctx.fillRect(p.x - r, p.y - r, 2 * r, 2 * r);
+      });
+      ctx.restore();
+    }
   }
   if (penPts.length) {
     ctx.save();
@@ -79,6 +111,44 @@ function findHandle(s: EditorState, cp: { x: number; y: number }, unit: number):
   return null;
 }
 
+/** Path node under the pointer (node mode). */
+function findNode(s: EditorState, cp: { x: number; y: number }, unit: number) {
+  if (!s.nodeMode || s.selection.length !== 1) return null;
+  const l = ctxList(s.project.layers, s.editPath).find((x) => x.id === s.selection[0]);
+  if (!l?.shape || l.shape.kind !== 'path') return null;
+  const lt = s.time - ctxOffset(s.project.layers, s.editPath) - l.start;
+  const M = layerMatrix(l, lt);
+  const q = M.inverse().transformPoint(new DOMPoint(cp.x, cp.y));
+  const tol = 10 * unit;
+  const pts = l.shape.points;
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    if (Math.hypot(q.x - p.x, q.y - p.y) < tol) return { id: l.id, kind: 'anchor' as const, idx: i, M, inv: M.inverse() };
+    if (p.hx || p.hy) {
+      if (Math.hypot(q.x - (p.x + p.hx), q.y - (p.y + p.hy)) < tol) return { id: l.id, kind: 'out' as const, idx: i, M, inv: M.inverse() };
+      if (Math.hypot(q.x - (p.x - p.hx), q.y - (p.y - p.hy)) < tol) return { id: l.id, kind: 'in' as const, idx: i, M, inv: M.inverse() };
+    }
+  }
+  return null;
+}
+
+/** Nearest point on the bezier outline to q: returns segment index and distance. */
+function nearestSegment(pts: PathPoint[], q: { x: number; y: number }) {
+  let best = { seg: 0, d: Infinity, x: q.x, y: q.y };
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const a = pts[i], b = pts[i + 1];
+    const c1 = { x: a.x + a.hx, y: a.y + a.hy }, c2 = { x: b.x - b.hx, y: b.y - b.hy };
+    for (let s = 0; s <= 24; s++) {
+      const u = s / 24, v = 1 - u;
+      const x = v * v * v * a.x + 3 * v * v * u * c1.x + 3 * v * u * u * c2.x + u * u * u * b.x;
+      const y = v * v * v * a.y + 3 * v * v * u * c1.y + 3 * v * u * u * c2.y + u * u * u * b.y;
+      const d = Math.hypot(q.x - x, q.y - y);
+      if (d < best.d) best = { seg: i, d, x, y };
+    }
+  }
+  return best;
+}
+
 export function Preview() {
   const t = useT();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -92,6 +162,8 @@ export function Preview() {
   const penPts = useStore((s) => s.penPts);
   const mediaTick = useStore((s) => s.mediaTick);
   const exporting = useStore((s) => s.exporting);
+  const nodeMode = useStore((s) => s.nodeMode);
+  const nodeSel = useStore((s) => s.nodeSel);
   const [editId, setEditId] = useState<string | null>(null);
   const editBefore = useRef<Project | null>(null);
 
@@ -101,6 +173,7 @@ export function Preview() {
     q0: number; s0: number; text: boolean; moved: boolean;
   } | null>(null);
   const penDrag = useRef<{ idx: number } | null>(null);
+  const nodeRef = useRef<{ id: string; kind: 'anchor' | 'out' | 'in'; idx: number; before: Project; inv: DOMMatrix; moved: boolean } | null>(null);
 
   useEffect(() => { registerPreviewCanvas(canvasRef.current); return () => registerPreviewCanvas(null); }, []);
 
@@ -113,14 +186,14 @@ export function Preview() {
       c.height = project.height;
     }
     const ctx = c.getContext('2d')!;
-    syncMedia(project.layers, time, playing);
+    if (!exporting) syncMedia(project.layers, time, playing);
     renderProject(ctx, project, time);
     if (!exporting) {
       const rect = c.getBoundingClientRect();
       const unit = rect.width ? project.width / rect.width : 1;
-      drawOverlay(ctx, project, time, selection, editPath, penPts, unit);
+      drawOverlay(ctx, project, time, selection, editPath, penPts, unit, nodeMode, nodeSel);
     }
-  }, [project, time, playing, selection, editPath, penPts, mediaTick, exporting]);
+  }, [project, time, playing, selection, editPath, penPts, mediaTick, exporting, nodeMode, nodeSel]);
 
   const unitOf = () => {
     const r = canvasRef.current!.getBoundingClientRect();
@@ -160,6 +233,14 @@ export function Preview() {
       return;
     }
     setEditId(null);
+    const node = findNode(s, cp, unitOf());
+    if (node) {
+      setNodeSel(node.kind === 'anchor' ? node.idx : null);
+      nodeRef.current = { id: node.id, kind: node.kind, idx: node.idx, before: s.project, inv: node.inv, moved: false };
+      (e.target as HTMLElement).setPointerCapture(e.pointerId);
+      return;
+    }
+    if (s.nodeMode) { setNodeSel(null); }
     const handle = findHandle(s, cp, unitOf());
     if (handle) {
       const { layer: l, lt, M } = handle;
@@ -205,6 +286,22 @@ export function Preview() {
       setPenPts(s.penPts.map((p, i) => (i === idx ? { ...p, hx: cp.x - p.x, hy: cp.y - p.y } : p)));
       return;
     }
+    const nd = nodeRef.current;
+    if (nd) {
+      const cp = ctxPoint(wp);
+      const q = nd.inv.transformPoint(new DOMPoint(cp.x, cp.y));
+      const l = findLayer(s.project.layers, nd.id);
+      if (!l?.shape) return;
+      nd.moved = true;
+      const pts = l.shape.points.map((p, i) => {
+        if (i !== nd.idx) return p;
+        if (nd.kind === 'anchor') return { ...p, x: q.x, y: q.y };
+        if (nd.kind === 'out') return { ...p, hx: q.x - p.x, hy: q.y - p.y };
+        return { ...p, hx: p.x - q.x, hy: p.y - q.y }; // in-handle mirrors the out-handle
+      });
+      setPathPoints(nd.id, pts, false);
+      return;
+    }
     const h = handleRef.current;
     if (h) {
       const cp = ctxPoint(wp);
@@ -240,6 +337,12 @@ export function Preview() {
 
   const onPointerUp = () => {
     if (penDrag.current) { penDrag.current = null; return; }
+    const nd = nodeRef.current;
+    nodeRef.current = null;
+    if (nd && nd.moved) {
+      pushHistory(nd.before);
+      rebasePath(nd.id, false);
+    }
     const h = handleRef.current;
     handleRef.current = null;
     if (h && h.moved) pushHistory(h.before);
@@ -252,6 +355,22 @@ export function Preview() {
     const s = getState();
     if (s.tool === 'pen') {
       if (s.penPts.length > 1) finishPath(s.penPts, false);
+      return;
+    }
+    if (s.nodeMode && s.selection.length === 1) {
+      const l = ctxList(s.project.layers, s.editPath).find((x) => x.id === s.selection[0]);
+      if (l?.shape?.kind === 'path') {
+        const lt = s.time - ctxOffset(s.project.layers, s.editPath) - l.start;
+        const q = layerMatrix(l, lt).inverse().transformPoint(new DOMPoint(ctxPoint(toWorld(e)).x, ctxPoint(toWorld(e)).y));
+        const near = nearestSegment(l.shape.points, q);
+        if (near.d < 14 * unitOf()) {
+          const pts = [...l.shape.points];
+          pts.splice(near.seg + 1, 0, { x: near.x, y: near.y, hx: 0, hy: 0 });
+          setPathPoints(l.id, pts, true);
+          rebasePath(l.id, false);
+          setNodeSel(near.seg + 1);
+        }
+      }
       return;
     }
     const cp = ctxPoint(toWorld(e));
@@ -267,7 +386,18 @@ export function Preview() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const s = getState();
-      if (e.key === 'Escape') { setEditId(null); if (s.tool === 'pen') { setPenPts([]); setTool('select'); } else select([]); return; }
+      if (e.key === 'Escape') { setEditId(null); if (s.tool === 'pen') { setPenPts([]); setTool('select'); } else if (s.nodeMode) setNodeSel(null); else select([]); return; }
+      if (s.nodeMode && s.nodeSel !== null && (e.key === 'Delete' || e.key === 'Backspace') && s.selection.length === 1) {
+        const l = findLayer(s.project.layers, s.selection[0]);
+        if (l?.shape && l.shape.points.length > 2) {
+          e.preventDefault();
+          const pts = l.shape.points.filter((_, i) => i !== s.nodeSel);
+          setPathPoints(l.id, pts, true);
+          rebasePath(l.id, false);
+          setNodeSel(null);
+        }
+        return;
+      }
       if (s.tool !== 'pen') return;
       if (e.key === 'Enter') { e.preventDefault(); finishPath(s.penPts, false); }
       else if (e.key.toLowerCase() === 'c' && !e.ctrlKey && !e.metaKey) { if (s.penPts.length > 2) finishPath(s.penPts, true); }

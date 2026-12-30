@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useStore, useT } from '../hooks';
 import { getState, setProjectMeta } from '../store';
 import { exportVideo, exportMimeLabel, renderStill } from '../export';
+import { exportOffline, canOfflineExport } from '../export-offline';
 import { setState, toast } from '../store';
 import { ensureAudio } from '../media';
 
@@ -65,16 +66,31 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const [url, setUrl] = useState<string | null>(null);
   const [ext, setExt] = useState('webm');
 
-  const run = async () => {
+  const progress = useStore((s) => s.exportProgress);
+  const fast = canOfflineExport();
+
+  const finish = (blob: Blob) => {
+    const e = blob.type.includes('mp4') ? 'mp4' : 'webm';
+    setExt(e);
+    setUrl(URL.createObjectURL(blob));
+    toast(t('exportDone'));
+  };
+
+  const runFast = async () => {
+    setUrl(null);
+    try {
+      finish(await exportOffline());
+    } catch {
+      setState({ exporting: false, playing: false, exportProgress: 0 });
+      toast('⚠');
+    }
+  };
+
+  const runRealtime = async () => {
     setUrl(null);
     ensureAudio();
     try {
-      const blob = await exportVideo();
-      const type = blob.type;
-      const e = type.includes('mp4') ? 'mp4' : 'webm';
-      setExt(e);
-      setUrl(URL.createObjectURL(blob));
-      toast(t('exportDone'));
+      finish(await exportVideo());
     } catch {
       setState({ exporting: false, playing: false });
       toast('⚠');
@@ -92,12 +108,17 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal title={t('export')} onClose={() => { if (!exporting) onClose(); }}>
       <p className="muted small">{p.width} × {p.height} · {p.fps} fps · {p.duration.toFixed(1)} s · {t('recordFormat')}: {exportMimeLabel()}</p>
+      {!fast && <p className="muted small">{t('noAudioCodec')}</p>}
       <p className="muted small">{t('exportNote')}</p>
       <div className="btn-row">
-        <button className="primary" disabled={exporting} onClick={run}>{exporting ? t('exporting') : t('export')}</button>
-        {exporting && <button className="danger" onClick={() => setState({ playing: false })}>{t('stop')}</button>}
+        {fast && <button className="primary" disabled={exporting} onClick={runFast}>{exporting ? t('exportWait') : t('exportFast')}</button>}
+        <button className={fast ? '' : 'primary'} disabled={exporting} onClick={runRealtime}>{t('exportRealtime')}</button>
+        {exporting && !fast && <button className="danger" onClick={() => setState({ playing: false })}>{t('stop')}</button>}
         <button onClick={still} disabled={exporting}>{t('exportPng')}</button>
       </div>
+      {exporting && fast && (
+        <div className="progress"><div style={{ width: `${Math.round(progress * 100)}%` }} /></div>
+      )}
       {url && (
         <p>
           <a className="download" href={url} download={`${p.name.replace(/[^\w\-]+/g, '_') || 'video'}.${ext}`}>⬇ {t('exportDone')} (.{ext})</a>

@@ -170,5 +170,5 @@ export function Timeline() {
 }
 
 function kindIcon(k: Layer['kind']) {
-  return { shape: '◆', text: 'T', image: '▣', video: '▶', comp: '❖' }[k];
+  return { shape: '◆', text: 'T', image: '▣', video: '▶', audio: '♪', comp: '❖' }[k];
 }
