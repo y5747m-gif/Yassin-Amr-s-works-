@@ -1,8 +1,8 @@
 {
   "id": "/store/",
-  "name": "استور تنظيف · Astor Tanzeef",
-  "short_name": "Astor Tanzeef",
-  "description": "كل تطبيقات ومواقع ياسين عمرو في متجر واحد مرتّب. · Every app and website by Yassin Amr in one clean store.",
+  "name": "ASO Store",
+  "short_name": "ASO Store",
+  "description": "ثلاثة تطبيقات ياسين عمرو في مكان واحد. · Yassin Amr's three apps in one place.",
   "lang": "ar",
   "dir": "auto",
   "start_url": "/store/",

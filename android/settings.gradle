@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = 'AstorTanzeef'
+rootProject.name = 'ASOStore'
 include ':app'

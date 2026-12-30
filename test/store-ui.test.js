@@ -20,7 +20,7 @@ async function bootStore(t, { nativeCatalog = null, fallbackCatalog = null } = {
   const errors = [];
   w.addEventListener('error', (event) => { errors.push(event.error); event.preventDefault(); });
   w.matchMedia = () => ({ matches: false, addEventListener() {} });
-  if (isNative) w.AstorNative = {
+  if (isNative) w.AsoNative = {
     getCatalog: () => nativeCatalog === null ? '' : JSON.stringify(nativeCatalog),
     getFallbackCatalog: () => fallbackCatalog === null ? '' : JSON.stringify(fallbackCatalog),
   };
@@ -47,11 +47,11 @@ test('the store renders sorted cards and switches between LTR English and RTL Ar
   doc.querySelector('[data-lang="ar"]').click();
   assert.equal(doc.documentElement.lang, 'ar');
   assert.equal(doc.documentElement.dir, 'rtl');
-  assert.equal(doc.querySelector('#store-title').textContent, 'استور تنظيف');
+  assert.equal(doc.querySelector('#store-title').textContent, 'ASO Store');
   assert.ok(doc.querySelector('.card-title').textContent.length > 0);
 });
 
-test('the APK bridge loads the live catalog without a browser CORS request', async (t) => {
+test('the APK bridge loads only the fixed live catalog without a browser CORS request', async (t) => {
   const liveCatalog = {
     ...catalog,
     items: [...catalog.items, {
@@ -61,8 +61,8 @@ test('the APK bridge loads the live catalog without a browser CORS request', asy
     }],
   };
   const { doc } = await bootStore(t, { nativeCatalog: liveCatalog });
-  assert.equal(doc.querySelectorAll('.app-card').length, catalog.items.length + 1);
-  assert.ok([...doc.querySelectorAll('.card-title')].some((card) => card.textContent === 'Native Live App'));
+  assert.equal(doc.querySelectorAll('.app-card').length, catalog.items.length);
+  assert.ok(![...doc.querySelectorAll('.card-title')].some((card) => card.textContent === 'Native Live App'));
   doc.querySelector('[data-pwa-install]').click();
   assert.match(doc.querySelector('#store-toast').textContent, /ASO Store/);
 });

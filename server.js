@@ -1,10 +1,13 @@
 /**
- * Pixelio — official site server (Node 18+ & Vercel Serverless compatible)
+ * Pixelio — official site server (Node 18.17+ & Vercel Serverless compatible)
  *
  *  - Serves the static site from ./public
  *  - GET    /api/analyze?url=...           → reads a website's public metadata (5s max timeout)
  *  - GET    /api/projects                  → the published portfolio (public)
- *  - GET    /api/store                     → live Astor Tanzeef catalog (public)
+ *  - GET    /api/store                     → fixed three-app ASO Store catalog (public)
+ *  - GET    /api/push/config               → public Web Push configuration
+ *  - POST   /api/push/subscribe            → subscribe a device to update alerts
+ *  - POST   /api/push/unsubscribe          → unsubscribe a device
  *  - POST   /api/projects                  → add a project immediately to DB (owner only)
  *  - POST   /api/projects/:id/metadata     → background metadata enrichment (owner only)
  *  - PUT    /api/projects/:id (or ?id=...) → update a project in DB (owner only)
@@ -27,26 +30,29 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 const dns = require('node:dns').promises;
+const net = require('node:net');
+const { Agent } = require('undici');
 const { parseSiteMeta } = require('./public/js/parse.js');
 const db = require('./lib/db.js');
 const store = require('./lib/store.js');
+const notifications = require('./lib/notifications.js');
+const { isAllowedAppUrl } = require('./lib/catalog-policy.js');
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const FETCH_TIMEOUT_MS = 5000; // Strict 5-second max timeout for external metadata
 const DNS_TIMEOUT_MS = 3500;
-const MAX_BODY_CHARS = 512_000;
+const MAX_BODY_BYTES = 512 * 1024;
+const MAX_FETCH_REDIRECTS = 3;
 const MAX_JSON_BODY = 256 * 1024;
 
-const OWNER_USER = process.env.OWNER_USER || 'owner';
-const OWNER_PASS = process.env.OWNER_PASS || 'TWE@2026';
-// Deterministic fallback so serverless cold starts on Vercel do not invalidate active owner sessions
-const SESSION_SECRET =
-  process.env.SESSION_SECRET ||
-  crypto
-    .createHmac('sha256', 'pixelio-serverless-session-v1')
-    .update(`${OWNER_USER}:${OWNER_PASS}`)
-    .digest('hex');
+// Never ship a known owner password or a predictable session-signing key.
+// Local development can use a random per-process key; production should set all
+// three environment variables so sessions survive serverless cold starts.
+const OWNER_USER = String(process.env.OWNER_USER || '').trim();
+const OWNER_PASS = process.env.OWNER_PASS || '';
+const OWNER_CONFIGURED = Boolean(OWNER_USER && OWNER_PASS);
+const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
 const COOKIE_NAME = 'twe_session';
@@ -104,7 +110,12 @@ function readJsonBody(req) {
     req.on('end', () => {
       if (!chunks.length) return resolve({});
       try {
-        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+        const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          reject(new Error('bad-json'));
+          return;
+        }
+        resolve(parsed);
       } catch {
         reject(new Error('bad-json'));
       }
@@ -140,7 +151,9 @@ function verifySessionToken(token) {
   if (!timingSafeEqual(sig, sign(payload))) return null;
   try {
     const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
-    if (!data || typeof data.exp !== 'number' || data.exp < Date.now()) return null;
+    if (!data || data.u !== OWNER_USER || typeof data.exp !== 'number' || data.exp <= Date.now()) return null;
+    // Reject tokens with an unbounded lifetime even if a signing key is leaked.
+    if (data.exp > Date.now() + SESSION_TTL_MS + 60_000) return null;
     return data;
   } catch {
     return null;
@@ -169,8 +182,10 @@ function isOwner(req) {
 }
 
 function setSessionCookie(req, res, token, maxAgeSec) {
+  const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
   const isSecure =
-    req.headers['x-forwarded-proto'] === 'https' ||
+    forwardedProto === 'https' ||
+    process.env.VERCEL === '1' ||
     Boolean(req.socket && req.socket.encrypted);
   const secureFlag = isSecure ? '; Secure' : '';
   res.setHeader(
@@ -253,88 +268,276 @@ async function handleDeleteContent(req, res, url) {
 
 /* ------------------------------ SSRF guards -------------------------------- */
 
-function isPrivateIp(ip) {
-  if (/^127\./.test(ip) || /^0\./.test(ip) || /^10\./.test(ip) ||
-      /^192\.168\./.test(ip) || /^169\.254\./.test(ip) ||
-      /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(ip)) {
-    return true;
-  }
-  if (ip.match(/^172\.(1[6-9]|2\d|3[01])\./)) return true;
-  const v6 = ip.toLowerCase();
-  if (v6 === '::1' || v6 === '::' || v6.startsWith('fc') || v6.startsWith('fd') ||
-      v6.startsWith('fe80') || v6.startsWith('::ffff:127.') || v6.startsWith('::ffff:10.') ||
-      v6.startsWith('::ffff:192.168.')) {
-    return true;
-  }
-  return false;
+function ipv4Number(ip) {
+  const parts = String(ip).split('.').map(Number);
+  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return null;
+  return (((parts[0] << 24) >>> 0) + (parts[1] << 16) + (parts[2] << 8) + parts[3]) >>> 0;
 }
 
-const isIpv4 = (h) => /^(\d{1,3}\.){3}\d{1,3}$/.test(h);
-const isIpv6 = (h) => h.includes(':');
+function isPrivateIpv4(ip) {
+  const value = ipv4Number(ip);
+  if (value === null) return true;
+  const a = value >>> 24;
+  const b = (value >>> 16) & 255;
+  return a === 0 || a === 10 || a === 127 || a >= 224 ||
+    (a === 100 && b >= 64 && b <= 127) ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 192 && b === 0) ||
+    (a === 198 && (b === 18 || b === 19)) ||
+    (a === 198 && b === 51) ||
+    (a === 203 && b === 0);
+}
+
+function ipv6Words(value) {
+  if (!net.isIPv6(value)) return null;
+  const halves = value.split('::');
+  if (halves.length > 2) return null;
+  const parseParts = (part) => {
+    const words = [];
+    if (!part) return words;
+    for (const piece of part.split(':')) {
+      if (piece.includes('.')) {
+        const number = ipv4Number(piece);
+        if (number === null) return null;
+        words.push((number >>> 16) & 0xffff, number & 0xffff);
+      } else {
+        if (!/^[0-9a-f]{1,4}$/i.test(piece)) return null;
+        words.push(parseInt(piece, 16));
+      }
+    }
+    return words;
+  };
+  const left = parseParts(halves[0]);
+  const right = halves.length === 2 ? parseParts(halves[1]) : [];
+  if (!left || !right) return null;
+  const missing = 8 - left.length - right.length;
+  if ((halves.length === 1 && missing !== 0) || (halves.length === 2 && missing < 1)) return null;
+  const words = [...left, ...Array(missing).fill(0), ...right];
+  return words.length === 8 ? words : null;
+}
+
+function isPrivateIp(ip) {
+  const value = String(ip || '').trim().toLowerCase().split('%')[0];
+  if (net.isIPv4(value)) return isPrivateIpv4(value);
+  const words = ipv6Words(value);
+  if (!words) return true;
+
+  // The first 80 bits identify unspecified, loopback, IPv4-compatible and
+  // IPv4-mapped addresses. Inspect mapped addresses instead of trusting their
+  // textual representation.
+  if (words.slice(0, 5).every((word) => word === 0)) {
+    if (words[5] === 0xffff) {
+      return isPrivateIpv4([
+        words[6] >>> 8, words[6] & 255, words[7] >>> 8, words[7] & 255,
+      ].join('.'));
+    }
+    return true;
+  }
+  // Block transition mechanisms as well as ordinary private ranges. In
+  // particular, a NAT64 address can embed an IPv4 loopback/LAN destination.
+  if (words.slice(0, 4).every((word) => word === 0) && words[4] === 0xffff && words[5] === 0) {
+    return true; // IPv4-translated ::ffff:0:0/96
+  }
+  const first = words[0];
+  if ((first & 0xfe00) === 0xfc00) return true; // unique local
+  if ((first & 0xffc0) === 0xfe80) return true; // link local
+  if ((first & 0xff00) === 0xff00) return true; // multicast/reserved
+  if (first === 0x0064 || first === 0x2002) return true; // NAT64 and 6to4
+  if (first === 0x2001 && (words[1] === 0x0db8 || words[1] === 0)) return true;
+  return false;
+}
 
 function isPrivateHostLiteral(hostname) {
-  if (hostname === 'localhost' || hostname.endsWith('.local') || hostname.endsWith('.internal')) return true;
-  if (isIpv4(hostname) || isIpv6(hostname)) return isPrivateIp(hostname);
-  return false;
+  let host = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') ||
+      host.endsWith('.internal') || host.endsWith('.home.arpa')) return true;
+  return (net.isIP(host) !== 0) && isPrivateIp(host);
 }
 
-async function validateFetchUrl(raw) {
+async function resolveFetchTarget(raw) {
   let url;
   try {
-    url = new URL(raw);
+    url = new URL(String(raw || ''));
   } catch {
-    return 'invalid-url';
+    return { error: 'invalid-url' };
   }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') return 'bad-protocol';
-  if (url.port && url.port !== '80' && url.port !== '443') return 'bad-port';
-  if (!url.hostname || isPrivateHostLiteral(url.hostname)) return 'blocked-host';
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return { error: 'bad-protocol' };
+  if (url.username || url.password) return { error: 'blocked-host' };
+  const defaultPort = url.protocol === 'https:' ? '443' : '80';
+  if (url.port && url.port !== defaultPort) return { error: 'bad-port' };
+  if (!url.hostname || isPrivateHostLiteral(url.hostname)) return { error: 'blocked-host' };
+  let timer;
   try {
-    const lookupPromise = dns.lookup(url.hostname, { all: true });
-    const timeoutPromise = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error('dns-timeout')), DNS_TIMEOUT_MS),
-    );
+    const lookupPromise = dns.lookup(normalizeLookupHostname(url.hostname), { all: true, verbatim: true });
+    const timeoutPromise = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('dns-timeout')), DNS_TIMEOUT_MS);
+      if (timer.unref) timer.unref();
+    });
     const ips = await Promise.race([lookupPromise, timeoutPromise]);
-    if (!ips.length || ips.some((i) => isPrivateIp(i.address))) return 'blocked-host';
+    if (!Array.isArray(ips) || !ips.length || ips.some((entry) => isPrivateIp(entry.address))) {
+      return { error: 'blocked-host' };
+    }
+    return { url, ips };
   } catch {
-    return 'dns-failed';
+    return { error: 'dns-failed' };
+  } finally {
+    if (timer) clearTimeout(timer);
   }
-  return null;
+}
+
+function normalizeLookupHostname(hostname) {
+  return String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+}
+
+function createPinnedDispatcher(hostname, ips) {
+  const expectedHostname = normalizeLookupHostname(hostname);
+  const addresses = ips.map((entry) => ({
+    address: entry.address,
+    family: Number(entry.family) || (net.isIPv6(entry.address) ? 6 : 4),
+  }));
+  // This dispatcher is created only after resolveFetchTarget has rejected every
+  // private address. Its lookup never asks DNS again, so a rebinding response
+  // cannot change the connection destination after validation.
+  const lookup = (requestedHostname, options, callback) => {
+    if (normalizeLookupHostname(requestedHostname) !== expectedHostname) {
+      process.nextTick(() => callback(new Error('unexpected-connection-host')));
+      return;
+    }
+    if (options && typeof options === 'object' && options.all) {
+      process.nextTick(() => callback(null, addresses));
+      return;
+    }
+    const selected = addresses[0];
+    process.nextTick(() => callback(null, selected.address, selected.family));
+  };
+  return new Agent({ connect: { lookup } });
 }
 
 /* --------------------- Server-Side Metadata Extraction --------------------- */
 
-async function fetchSiteMetadataServerSide(rawUrl) {
-  const guard = await validateFetchUrl(rawUrl);
-  if (guard) {
-    return { ok: false, error: guard };
+async function readResponseTextLimited(response, maxBytes) {
+  const contentLength = Number(response.headers.get('content-length'));
+  if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+    if (response.body && typeof response.body.cancel === 'function') await response.body.cancel().catch(() => {});
+    const error = new Error('response-too-large');
+    error.code = 'response-too-large';
+    throw error;
+  }
+  if (!response.body) return '';
+  if (typeof response.body.getReader !== 'function') {
+    // Never fall back to response.text(): that would download an unlimited body
+    // before the limit can be applied. Compatible runtimes must expose a stream.
+    if (typeof response.body.cancel === 'function') await response.body.cancel().catch(() => {});
+    const error = new Error('response-too-large');
+    error.code = 'response-too-large';
+    throw error;
   }
 
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = Buffer.from(value);
+      total += chunk.length;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        const error = new Error('response-too-large');
+        error.code = 'response-too-large';
+        throw error;
+      }
+      chunks.push(chunk);
+    }
+  } catch (error) {
+    await reader.cancel().catch(() => {});
+    throw error;
+  } finally {
+    if (typeof reader.releaseLock === 'function') reader.releaseLock();
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+async function fetchSiteMetadataServerSide(rawUrl) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  let currentUrl;
   try {
-    const resp = await fetch(rawUrl, {
-      signal: controller.signal,
-      redirect: 'follow',
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36',
-        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-        'Accept-Language': 'en-US,en;q=0.9,ar;q=0.8',
-      },
-    });
-    const finalUrl = resp.url || rawUrl;
-    const type = resp.headers.get('content-type') || '';
-    if (!resp.ok) {
-      return { ok: false, error: 'http-error', status: resp.status };
+    currentUrl = new URL(String(rawUrl || ''));
+  } catch {
+    clearTimeout(timer);
+    return { ok: false, error: 'invalid-url' };
+  }
+
+  const cancelResponse = async (response) => {
+    if (response.body && typeof response.body.cancel === 'function') {
+      await response.body.cancel().catch(() => {});
     }
-    if (type && !/html|xml|text/i.test(type)) {
-      return { ok: false, error: 'not-html' };
+  };
+
+  try {
+    for (let redirectCount = 0; ; redirectCount += 1) {
+      // Validate every hop, not just the original URL. A public URL must not be
+      // able to redirect the server to localhost or a private network address.
+      const target = await resolveFetchTarget(currentUrl.href);
+      if (target.error) return { ok: false, error: target.error };
+      const dispatcher = createPinnedDispatcher(target.url.hostname, target.ips);
+      try {
+        const resp = await fetch(target.url.href, {
+          signal: controller.signal,
+          redirect: 'manual',
+          dispatcher,
+          headers: {
+            'User-Agent':
+              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36',
+            Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            'Accept-Language': 'en-US,en;q=0.9,ar;q=0.8',
+          },
+        });
+
+        if ([301, 302, 303, 307, 308].includes(resp.status)) {
+          const location = resp.headers.get('location');
+          if (!location || redirectCount >= MAX_FETCH_REDIRECTS) {
+            await cancelResponse(resp);
+            return { ok: false, error: 'fetch-failed' };
+          }
+          let nextUrl;
+          try {
+            nextUrl = new URL(location, currentUrl);
+          } catch {
+            await cancelResponse(resp);
+            return { ok: false, error: 'invalid-url' };
+          }
+          await cancelResponse(resp);
+          currentUrl = nextUrl;
+          continue;
+        }
+
+        const finalUrl = resp.url || target.url.href;
+        const type = resp.headers.get('content-type') || '';
+        if (!resp.ok) {
+          await cancelResponse(resp);
+          return { ok: false, error: 'http-error', status: resp.status };
+        }
+        if (type && !/html|xml|text/i.test(type)) {
+          await cancelResponse(resp);
+          return { ok: false, error: 'not-html' };
+        }
+        const html = await readResponseTextLimited(resp, MAX_BODY_BYTES);
+        const data = parseSiteMeta(html, finalUrl);
+        return { ok: true, url: finalUrl, ...data };
+      } finally {
+        // Each hop has its own dispatcher. Destroy it after the body has been
+        // consumed or cancelled so a slow peer cannot keep a serverless function alive.
+        dispatcher.destroy();
+      }
     }
-    const html = (await resp.text()).slice(0, MAX_BODY_CHARS);
-    const data = parseSiteMeta(html, finalUrl);
-    return { ok: true, url: finalUrl, ...data };
   } catch (err) {
     const timedOut = err && (err.name === 'AbortError' || /timeout/i.test(String(err.message || '')));
+    if (err && err.code === 'response-too-large') return { ok: false, error: 'response-too-large' };
     return { ok: false, error: timedOut ? 'timeout' : 'fetch-failed' };
   } finally {
     clearTimeout(timer);
@@ -357,6 +560,7 @@ async function handleAnalyze(url, res) {
       'dns-failed': 'Could not resolve that host.',
       'http-error': `The site answered with status ${result.status || 'error'}.`,
       'not-html': 'That link does not point to a webpage.',
+      'response-too-large': 'That page is too large to read safely.',
       'timeout': 'The site took too long to answer.',
       'fetch-failed': 'Could not reach that site.',
     };
@@ -364,6 +568,33 @@ async function handleAnalyze(url, res) {
   }
 
   return sendJson(res, 200, result);
+}
+
+/* ------------------------------ push subscriptions ------------------------- */
+
+async function handlePushSubscription(req, res, mode) {
+  let body;
+  try {
+    body = await readJsonBody(req);
+  } catch {
+    return sendJson(res, 400, { ok: false, error: 'bad-json', message: 'Invalid JSON request body.' });
+  }
+  try {
+    const input = body.subscription && typeof body.subscription === 'object'
+      ? { ...body.subscription, lang: body.lang || body.subscription.lang }
+      : body;
+    const result = mode === 'unsubscribe'
+      ? await notifications.unsubscribe(input)
+      : await notifications.subscribe(input);
+    return sendJson(res, 200, result);
+  } catch (error) {
+    const status = Number(error && error.status) || 500;
+    return sendJson(res, status, {
+      ok: false,
+      error: status === 500 ? 'push-unavailable' : 'invalid-subscription',
+      message: status === 500 ? 'Push notifications are temporarily unavailable.' : error.message,
+    });
+  }
 }
 
 /* --------------------------------- routes ---------------------------------- */
@@ -384,8 +615,8 @@ async function handleLogin(req, res) {
     return sendJson(res, 400, { ok: false, error: 'bad-json', message: 'Invalid login payload.' });
   }
 
-  const userOk = timingSafeEqual(String(body.username || '').trim(), OWNER_USER);
-  const passOk = timingSafeEqual(String(body.password || ''), OWNER_PASS);
+  const userOk = OWNER_CONFIGURED && timingSafeEqual(String(body.username || '').trim(), OWNER_USER);
+  const passOk = OWNER_CONFIGURED && timingSafeEqual(String(body.password || ''), OWNER_PASS);
 
   // Constant-ish delay so failures cannot be timed.
   await new Promise((r) => setTimeout(r, 220));
@@ -403,6 +634,25 @@ async function handleLogin(req, res) {
 function handleLogout(req, res) {
   setSessionCookie(req, res, '', 0);
   return sendJson(res, 200, { ok: true, owner: false });
+}
+
+const PROJECT_NOTIFICATION_FIELDS = [
+  'url', 'host', 'title', 'titleAr', 'description', 'descriptionAr',
+  'image', 'favicon', 'category', 'tag', 'visible',
+];
+
+function projectContentChanged(before, after) {
+  if (!before) return true;
+  return PROJECT_NOTIFICATION_FIELDS.some((field) => before[field] !== after[field]);
+}
+
+async function notifyProjectChange(before, after) {
+  if (!after || after.visible === false || !isAllowedAppUrl(after.url)) return;
+  if (!projectContentChanged(before, after)) return;
+  // A failed push provider must never roll back a successful owner edit.
+  await notifications.notifyAppUpdate(after).catch((error) => {
+    console.error('ASO Store update notification failed:', error.message);
+  });
 }
 
 async function handleAddProject(req, res) {
@@ -423,6 +673,7 @@ async function handleAddProject(req, res) {
     });
   }
 
+  await notifyProjectChange(null, created.project);
   return sendJson(res, 200, { ok: true, project: created.project });
 }
 
@@ -438,6 +689,7 @@ async function handleEnrichProjectMetadata(req, res, id) {
   }
 
   const enriched = await db.enrichProjectWithMetadata(id, meta);
+  if (enriched.updated) await notifyProjectChange(existing, enriched.project || existing);
   return sendJson(res, 200, {
     ok: true,
     updated: Boolean(enriched.updated),
@@ -456,6 +708,7 @@ async function handleUpdateProject(req, res, id) {
     return sendJson(res, 400, { ok: false, error: 'bad-json', message: 'Invalid JSON request body.' });
   }
 
+  const existing = await db.getProjectById(id);
   const updated = await db.updateProject(id, body);
   if (!updated.ok) {
     return sendJson(res, updated.status || 400, {
@@ -465,6 +718,7 @@ async function handleUpdateProject(req, res, id) {
     });
   }
 
+  await notifyProjectChange(existing, updated.project);
   return sendJson(res, 200, { ok: true, project: updated.project });
 }
 
@@ -519,8 +773,13 @@ function serveStatic(req, res, pathname) {
   // The request handler removes trailing slashes, so both /store and /store/
   // arrive here as /store. Serve the standalone app shell explicitly.
   if (pathname === '/store' || pathname === '/store/') pathname = '/store/index.html';
-  const filePath = path.normalize(path.join(PUBLIC_DIR, pathname));
-  if (!filePath.startsWith(PUBLIC_DIR)) {
+  if (pathname.includes('\0')) {
+    res.writeHead(400);
+    return res.end('Bad request');
+  }
+  const filePath = path.resolve(PUBLIC_DIR, pathname.replace(/^\/+/, ''));
+  const relativePath = path.relative(PUBLIC_DIR, filePath);
+  if (relativePath === '..' || relativePath.startsWith(`..${path.sep}`) || path.isAbsolute(relativePath)) {
     res.writeHead(403);
     return res.end('Forbidden');
   }
@@ -596,7 +855,16 @@ function resolveRequestPath(url, pathname) {
 
 /* ----------------------------- request handler ----------------------------- */
 
+function applySecurityHeaders(res) {
+  if (res.headersSent) return;
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+}
+
 async function requestHandler(req, res) {
+  applySecurityHeaders(res);
   let url;
   try {
     url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
@@ -614,6 +882,23 @@ async function requestHandler(req, res) {
     if (p === '/api/store') {
       if (req.method !== 'GET') { res.writeHead(405); return res.end(); }
       return sendJson(res, 200, await store.getStorePayload(db));
+    }
+
+    if (p === '/api/push/config') {
+      if (req.method !== 'GET') { res.writeHead(405); return res.end(); }
+      return sendJson(res, 200, await notifications.publicConfig());
+    }
+
+    if (p === '/api/push/subscribe') {
+      if (req.method === 'POST') return await handlePushSubscription(req, res, 'subscribe');
+      if (req.method === 'DELETE') return await handlePushSubscription(req, res, 'unsubscribe');
+      res.writeHead(405);
+      return res.end();
+    }
+
+    if (p === '/api/push/unsubscribe') {
+      if (req.method !== 'POST' && req.method !== 'DELETE') { res.writeHead(405); return res.end(); }
+      return await handlePushSubscription(req, res, 'unsubscribe');
     }
 
     if (p === '/api/analyze') {
@@ -694,7 +979,14 @@ async function requestHandler(req, res) {
       res.writeHead(405);
       return res.end();
     }
-    return serveStatic(req, res, decodeURIComponent(p));
+    let decodedPath;
+    try {
+      decodedPath = decodeURIComponent(p);
+    } catch {
+      res.writeHead(400);
+      return res.end('Bad request');
+    }
+    return serveStatic(req, res, decodedPath);
   } catch (err) {
     console.error('server error:', err);
     return sendJson(res, 500, {
@@ -718,7 +1010,9 @@ if (require.main === module) {
     console.log(
       `Storage: ${db.isSupabaseConfigured() ? 'Supabase Database' : 'Local Persistent Storage'}`,
     );
-    console.log(`Owner login: user "${OWNER_USER}" (set OWNER_USER / OWNER_PASS to change)`);
+    console.log(OWNER_CONFIGURED
+      ? `Owner login configured for user "${OWNER_USER}"`
+      : 'Owner login is disabled until OWNER_USER and OWNER_PASS are configured');
   });
 }
 

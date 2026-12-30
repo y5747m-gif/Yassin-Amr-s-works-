@@ -82,17 +82,16 @@
     const absolutize = (src) => {
       if (!src) return null;
       try {
-        return new URL(src, baseHref).toString();
+        const url = new URL(src, baseHref);
+        if ((url.protocol !== 'http:' && url.protocol !== 'https:') || url.username || url.password) return null;
+        return url.toString();
       } catch {
         return null;
       }
     };
 
     const image = absolutize(meta['og:image']) || absolutize(meta['twitter:image']) || null;
-    const faviconUrl = absolutize(favicon) ||
-      (typeof baseHref === 'string' ? (() => {
-        try { return new URL('/favicon.ico', baseHref).toString(); } catch { return null; }
-      })() : null);
+    const faviconUrl = absolutize(favicon) || absolutize('/favicon.ico');
 
     const description = (meta['og:description'] || meta['twitter:description'] || '').trim();
     const finalTitle = (meta['og:title'] || meta['twitter:title'] || title).trim();

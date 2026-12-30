@@ -1,55 +1,55 @@
-/* Astor Tanzeef — bilingual, sortable, live-synced storefront. */
+/* ASO Store — bilingual, sortable, live-synced storefront. */
 (function () {
   'use strict';
 
   const STRINGS = {
     en: {
       'access.skip': 'Skip to the apps',
-      'brand.name': 'Astor Tanzeef',
+      'brand.name': 'ASO Store',
       'brand.tagline': 'Yassin Amr · Digital works',
       'nav.pixelio': 'Pixelio',
-      'nav.apps': 'All apps',
+      'nav.apps': 'Three apps',
       'download.short': 'Install',
       'download.full': 'Download / Install the store',
       'download.apk': 'Download APK',
       'download.apkFull': 'Download Android APK',
       'download.pwa': 'Install as PWA',
-      'hero.eyebrow': 'A cleaner home for every creation',
-      'hero.title': 'Astor Tanzeef',
-      'hero.subtitle': 'All the apps and websites I have made, organised in one simple place — sorted A to Z, in Arabic and English.',
+      'hero.eyebrow': 'Three apps. One simple place.',
+      'hero.title': 'ASO Store',
+      'hero.subtitle': 'Aso AI, sound ASO and هتصلي يعني هتصلي — organised in one simple place, in Arabic and English.',
       'hero.browse': 'Explore the apps',
       'sync.live': 'Live catalog · updates automatically',
       'sync.updating': 'Checking for new apps…',
       'sync.offline': 'Showing the saved catalog · reconnect to sync',
-      'catalog.kicker': 'THE COMPLETE COLLECTION',
-      'catalog.title': 'Every app, in alphabetical order',
+      'catalog.kicker': 'THE THREE-APPS COLLECTION',
+      'catalog.title': 'Your apps, in alphabetical order',
       'catalog.sorted': 'Sorted A → Z',
       'search.placeholder': 'Search apps…',
       'empty.title': 'No apps found',
       'empty.subtitle': 'Try another search or choose a different category.',
       'empty.clear': 'Clear filters',
-      'sync.kicker': 'ONE CATALOG · EVERY SCREEN',
-      'sync.title': 'New on the website? It is here too.',
-      'sync.subtitle': 'The store reads the same live catalog as Pixelio. New projects appear here automatically, including in the phone app.',
-      'sync.step1.title': 'Publish on Pixelio',
-      'sync.step1.text': 'Add a project link from the owner panel.',
-      'sync.step2.title': 'Catalog refreshes',
-      'sync.step2.text': 'The live API merges it without duplicates.',
-      'sync.step3.title': 'Phone stays current',
-      'sync.step3.text': 'Open the installed app to fetch the newest list.',
+      'sync.kicker': 'UPDATES ON YOUR DEVICE',
+      'sync.title': 'Know when an app changes.',
+      'sync.subtitle': 'Enable update alerts and ASO Store will notify you with the app name and its website link.',
+      'sync.step1.title': 'Enable alerts',
+      'sync.step1.text': 'Allow notifications for ASO Store.',
+      'sync.step2.title': 'An app is updated',
+      'sync.step2.text': 'The owner saves a new version or details.',
+      'sync.step3.title': 'Open the update',
+      'sync.step3.text': 'Tap the notification to open the app website.',
       'footer.text': 'Made with care by Yassin Amr · Egypt',
       'footer.pixelio': 'Visit Pixelio Studio ↗',
       'install.title': 'Take the store with you',
-      'install.subtitle': 'Install Astor Tanzeef as an app on your phone. It will keep using this live catalog.',
+      'install.subtitle': 'Install ASO Store as an app on your phone. It will keep using this live catalog.',
       'install.step1': 'Open this page in Chrome or Safari.',
       'install.step2': 'Choose Install app or Add to Home Screen.',
-      'install.step3': 'Open Astor Tanzeef from your home screen.',
+      'install.step3': 'Open ASO Store from your home screen.',
       'install.note': 'Download the Android APK above for the native phone app, or use your browser’s Install app option for the PWA. Both use the same live catalog.',
       'install.try': 'Try install again',
       'install.close': 'Close',
-      'install.already': 'Astor Tanzeef is already installed. Open it from your home screen.',
+      'install.already': 'ASO Store is already installed. Open it from your home screen.',
       'install.nativeAlready': 'ASO Store is already installed. Open it from your home screen.',
-      'install.success': 'Astor Tanzeef was installed.',
+      'install.success': 'ASO Store was installed.',
       'install.cancelled': 'Installation was cancelled. You can try again any time.',
       'card.open': 'Open app',
       'card.repository': 'View repository',
@@ -59,55 +59,66 @@
       'count.apps': '{n} apps',
       'count.one': '1 app',
       'catalog.repositories': '{n} repositories',
+      'notifications.enable': 'Enable update alerts',
+      'notifications.disable': 'Disable update alerts',
+      'notifications.enabled': 'Update alerts are on for this device.',
+      'notifications.disabled': 'Update alerts are off.',
+      'notifications.unsupported': 'Update alerts need a secure browser or the Android app.',
+      'notifications.denied': 'Notifications are blocked. Allow them in browser settings.',
+      'notifications.dismissed': 'Notification permission was not granted.',
+      'notifications.permission-pending': 'Waiting for Android notification permission…',
+      'notifications.config-unavailable': 'Update alerts are not configured yet.',
+      'notifications.error': 'Could not update notification settings. Try again.',
+      'notifications.busy': 'Saving notification settings…',
       'toast.loadError': 'Could not refresh the catalog. The saved list is still available.',
     },
     ar: {
       'access.skip': 'انتقل إلى التطبيقات',
-      'brand.name': 'استور تنظيف',
+      'brand.name': 'ASO Store',
       'brand.tagline': 'ياسين عمرو · أعمال رقمية',
       'nav.pixelio': 'بيكسل(io)',
-      'nav.apps': 'كل التطبيقات',
+      'nav.apps': 'الثلاثة تطبيقات',
       'download.short': 'تثبيت',
       'download.full': 'تحميل / تثبيت المتجر',
       'download.apk': 'تنزيل APK',
       'download.apkFull': 'تحميل تطبيق أندرويد APK',
       'download.pwa': 'تثبيت كتطبيق ويب',
-      'hero.eyebrow': 'مكان أنظف لكل إبداعاتك',
-      'hero.title': 'استور تنظيف',
-      'hero.subtitle': 'كل التطبيقات والمواقع التي صنعتها في مكان واحد بسيط — مرتبة أبجدياً، بالعربية والإنجليزية.',
+      'hero.eyebrow': 'ثلاثة تطبيقات. مكان واحد بسيط.',
+      'hero.title': 'ASO Store',
+      'hero.subtitle': 'Aso AI و sound ASO و هتصلي يعني هتصلي — في مكان واحد بسيط، بالعربية والإنجليزية.',
       'hero.browse': 'استكشف التطبيقات',
       'sync.live': 'كاتالوج حي · تحديث تلقائي',
       'sync.updating': 'نبحث عن تطبيقات جديدة…',
       'sync.offline': 'تعرض النسخة المحفوظة · اتصل بالإنترنت للمزامنة',
-      'catalog.kicker': 'المجموعة الكاملة',
-      'catalog.title': 'كل التطبيقات، مرتبة أبجدياً',
+      'catalog.kicker': 'مجموعة الثلاثة تطبيقات',
+      'catalog.title': 'تطبيقاتك، مرتبة أبجدياً',
       'catalog.sorted': 'مرتبة أ → ي',
       'search.placeholder': 'ابحث عن تطبيق…',
       'empty.title': 'لم نجد تطبيقات',
       'empty.subtitle': 'جرّب بحثاً آخر أو اختر تصنيفاً مختلفاً.',
       'empty.clear': 'مسح عوامل التصفية',
-      'sync.kicker': 'كاتالوج واحد · كل الشاشات',
-      'sync.title': 'أضفت تطبيقاً على الموقع؟ سيظهر هنا أيضاً.',
-      'sync.subtitle': 'يقرأ المتجر نفس كاتالوج Pixelio الحي. تظهر المشاريع الجديدة تلقائياً، بما فيها تطبيق الهاتف.',
-      'sync.step1.title': 'انشر على Pixelio',
-      'sync.step1.text': 'أضف رابط مشروع من لوحة المالك.',
-      'sync.step2.title': 'يتحدث الكاتالوج',
-      'sync.step2.text': 'يتكامل معه الـ API تلقائياً بدون تكرار.',
-      'sync.step3.title': 'هاتفك يبقى محدثاً',
-      'sync.step3.text': 'افتح التطبيق المثبت للحصول على أحدث قائمة.',
+      'sync.kicker': 'التحديثات على جهازك',
+      'sync.title': 'اعرف عندما يتحدث تطبيق.',
+      'sync.subtitle': 'فعّل تنبيهات التحديث وسيخبرك ASO Store باسم التطبيق ورابط موقعه.',
+      'sync.step1.title': 'فعّل التنبيهات',
+      'sync.step1.text': 'اسمح بالإشعارات لـ ASO Store.',
+      'sync.step2.title': 'يتحدث أحد التطبيقات',
+      'sync.step2.text': 'يحفظ المالك إصداراً أو بيانات جديدة.',
+      'sync.step3.title': 'افتح التحديث',
+      'sync.step3.text': 'اضغط الإشعار لفتح موقع التطبيق.',
       'footer.text': 'صُنع بعناية بواسطة ياسين عمرو · مصر',
       'footer.pixelio': 'زر Pixelio Studio ↗',
       'install.title': 'خُذ المتجر معك',
-      'install.subtitle': 'ثبّت استور تنظيف كتطبيق على هاتفك. وسيستمر في استخدام نفس الكاتالوج الحي.',
+      'install.subtitle': 'ثبّت ASO Store كتطبيق على هاتفك. وسيستمر في استخدام نفس الكاتالوج الحي.',
       'install.step1': 'افتح هذه الصفحة في Chrome أو Safari.',
       'install.step2': 'اختر تثبيت التطبيق أو إضافة إلى الشاشة الرئيسية.',
-      'install.step3': 'افتح استور تنظيف من شاشتك الرئيسية.',
+      'install.step3': 'افتح ASO Store من شاشتك الرئيسية.',
       'install.note': 'نزّل ملف APK أعلاه لتطبيق الهاتف الأصلي، أو استخدم خيار تثبيت التطبيق في المتصفح لتثبيت PWA. كلاهما يستخدم نفس الكاتالوج الحي.',
       'install.try': 'حاول التثبيت مرة أخرى',
       'install.close': 'إغلاق',
-      'install.already': 'استور تنظيف مثبت بالفعل. افتحه من الشاشة الرئيسية.',
+      'install.already': 'ASO Store مثبت بالفعل. افتحه من الشاشة الرئيسية.',
       'install.nativeAlready': 'تطبيق ASO Store مثبت بالفعل. افتحه من الشاشة الرئيسية.',
-      'install.success': 'تم تثبيت استور تنظيف.',
+      'install.success': 'تم تثبيت ASO Store.',
       'install.cancelled': 'تم إلغاء التثبيت. يمكنك المحاولة مرة أخرى في أي وقت.',
       'card.open': 'افتح التطبيق',
       'card.repository': 'افتح المستودع',
@@ -117,6 +128,17 @@
       'count.apps': '{n} تطبيق',
       'count.one': 'تطبيق واحد',
       'catalog.repositories': '{n} مستودع',
+      'notifications.enable': 'تفعيل تنبيهات التحديث',
+      'notifications.disable': 'إيقاف تنبيهات التحديث',
+      'notifications.enabled': 'تنبيهات التحديث مفعّلة على هذا الجهاز.',
+      'notifications.disabled': 'تنبيهات التحديث متوقفة.',
+      'notifications.unsupported': 'تحتاج التنبيهات إلى متصفح آمن أو تطبيق أندرويد.',
+      'notifications.denied': 'الإشعارات محظورة. اسمح بها من إعدادات المتصفح.',
+      'notifications.dismissed': 'لم يتم منح صلاحية الإشعارات.',
+      'notifications.permission-pending': 'جارٍ انتظار صلاحية إشعارات أندرويد…',
+      'notifications.config-unavailable': 'تنبيهات التحديث غير مهيأة بعد.',
+      'notifications.error': 'تعذر تحديث إعدادات الإشعارات. حاول مرة أخرى.',
+      'notifications.busy': 'جارٍ حفظ إعدادات الإشعارات…',
       'toast.loadError': 'تعذر تحديث الكاتالوج. القائمة المحفوظة ما زالت متاحة.',
     },
   };
@@ -124,12 +146,18 @@
   // In the APK the HTML is bundled under file:///android_asset. The native
   // bridge performs the HTTPS request, avoiding browser CORS restrictions.
   const IS_FILE = window.location.protocol === 'file:';
-  const NATIVE_BRIDGE = window.AstorNative && typeof window.AstorNative.getCatalog === 'function'
-    ? window.AstorNative
+  const NATIVE_BRIDGE = window.AsoNative && typeof window.AsoNative.getCatalog === 'function'
+    ? window.AsoNative
     : null;
   const PRODUCTION_ORIGIN = 'https://yassin-amr-s-works.vercel.app';
   const LIVE_CATALOG_URL = NATIVE_BRIDGE ? `${PRODUCTION_ORIGIN}/api/store` : '/api/store';
   const FALLBACK_CATALOG_URL = IS_FILE ? 'catalog.json' : '/store/catalog.json';
+  const ALLOWED_APPS = [
+    { id: 'site-aso-ai', url: 'https://t-m-d-ai.vercel.app/', host: 't-m-d-ai.vercel.app' },
+    { id: 'site-sound-aso', url: 'https://nova-os-topaz-rho.vercel.app/', host: 'nova-os-topaz-rho.vercel.app' },
+    { id: 'site-hatsally', url: 'https://muslim-wa-bas-ai-assistant-1.vercel.app/', host: 'muslim-wa-bas-ai-assistant-1.vercel.app' },
+  ];
+  const ALLOWED_URLS = new Set(ALLOWED_APPS.map((app) => app.url));
 
   const state = {
     lang: document.documentElement.lang === 'ar' ? 'ar' : 'en',
@@ -137,7 +165,7 @@
     category: 'all',
     query: '',
     revision: '',
-    repositoryCount: 26,
+    repositoryCount: 3,
     loading: false,
     offline: false,
     deferredPrompt: null,
@@ -225,18 +253,20 @@
     root.dir = state.lang === 'ar' ? 'rtl' : 'ltr';
     if (persist) {
       try {
-        localStorage.setItem('astor-lang', state.lang);
+        localStorage.setItem('aso-store-lang', state.lang);
         // Keep the language choice consistent when returning to Pixelio.
         localStorage.setItem('twe-lang', state.lang);
       } catch { /* storage can be blocked */ }
     }
-    document.title = state.lang === 'ar' ? 'استور تنظيف · Astor Tanzeef' : 'Astor Tanzeef · استور تنظيف';
+    document.title = 'ASO Store';
     $$('[data-i18n]').forEach((element) => { element.textContent = t(element.dataset.i18n); });
     $$('[data-i18n-ph]').forEach((element) => { element.placeholder = t(element.dataset.i18nPh); });
     $$('[data-lang]').forEach((button) => button.classList.toggle('active', button.dataset.lang === state.lang));
     $('#install-close').setAttribute('aria-label', t('install.close'));
     renderCategories();
     renderGrid();
+    if (window.ASOPush) window.ASOPush.setLanguage(state.lang);
+    refreshNotificationUI();
   }
 
   function renderCategories() {
@@ -323,9 +353,41 @@
     state.toastTimer = setTimeout(() => toast.classList.remove('show'), 4200);
   }
 
+  function refreshNotificationUI(detail) {
+    const button = $('#notification-toggle');
+    const status = $('#notification-status');
+    if (!button || !status || !window.ASOPush) return;
+    const push = detail || window.ASOPush.getState();
+    button.disabled = Boolean(push.busy) || push.permission === 'denied' || push.permission === 'unsupported';
+    button.setAttribute('aria-pressed', String(Boolean(push.enabled)));
+    button.textContent = push.enabled ? t('notifications.disable') : t('notifications.enable');
+    let message = push.enabled ? t('notifications.enabled') : t('notifications.disabled');
+    if (push.busy) message = t('notifications.busy');
+    else if (push.message && t(`notifications.${push.message}`) !== `notifications.${push.message}`) {
+      message = t(`notifications.${push.message}`);
+    }
+    status.textContent = message;
+    status.classList.toggle('is-error', Boolean(push.message && push.message !== 'enabled' && push.message !== 'disabled'));
+  }
+
   function normalizePayload(data) {
     if (!data || !Array.isArray(data.items)) throw new Error('invalid-catalog');
-    return data;
+    const byUrl = new Map();
+    data.items.forEach((item) => {
+      if (!item) return;
+      const url = safeUrl(item.url);
+      const allowed = ALLOWED_APPS.find((app) => app.url === url);
+      if (!allowed || byUrl.has(allowed.url)) return;
+      byUrl.set(allowed.url, {
+        ...item,
+        id: allowed.id,
+        url: allowed.url,
+        host: allowed.host,
+      });
+    });
+    // Never render a stale/old catalog, even if a proxy or cache returns one.
+    if (byUrl.size !== ALLOWED_APPS.length) throw new Error('invalid-catalog-allowlist');
+    return { ...data, repositoryCount: ALLOWED_APPS.length, items: [...byUrl.values()] };
   }
 
   async function loadCatalog(options = {}) {
@@ -429,6 +491,12 @@
 
   function bindEvents() {
     $$('[data-lang]').forEach((button) => button.addEventListener('click', () => applyLanguage(button.dataset.lang)));
+    const notificationToggle = $('#notification-toggle');
+    if (notificationToggle) notificationToggle.addEventListener('click', async () => {
+      if (window.ASOPush) await window.ASOPush.toggle();
+      refreshNotificationUI();
+    });
+    window.addEventListener('aso-push-change', (event) => refreshNotificationUI(event.detail));
     document.addEventListener('click', (event) => {
       const button = event.target.closest && event.target.closest('[data-download-store]');
       if (button) requestInstall();
@@ -467,7 +535,7 @@
     });
     window.addEventListener('focus', () => loadCatalog({ silent: true }));
     window.addEventListener('storage', (event) => {
-      if ((event.key === 'astor-lang' || event.key === 'twe-lang') && (event.newValue === 'ar' || event.newValue === 'en')) {
+      if ((event.key === 'aso-store-lang' || event.key === 'twe-lang') && (event.newValue === 'ar' || event.newValue === 'en')) {
         applyLanguage(event.newValue, false);
       }
     });
@@ -477,6 +545,10 @@
     bindEvents();
     applyLanguage(state.lang, false);
     registerServiceWorker();
+    if (window.ASOPush) {
+      window.ASOPush.init({ lang: state.lang });
+      refreshNotificationUI();
+    }
     loadCatalog();
     // A phone app opened later always gets a fresh read; the API is no-store.
     setInterval(() => { if (!document.hidden) loadCatalog({ silent: true }); }, 30000);

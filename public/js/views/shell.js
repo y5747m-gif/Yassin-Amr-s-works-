@@ -34,11 +34,45 @@
   }
 
   const txt = (ctx, key) => esc(ctx.t(key));
-  const rich = (ctx, key) => ctx.t(key);
+
+  // Owner-editable content is public data, not a trusted template. Keep the
+  // small amount of intentional inline formatting, but reconstruct every tag
+  // and allow only a safe class attribute. In particular, never pass an
+  // owner-supplied <img>, <svg>, event handler, or URL through innerHTML.
+  const RICH_TAGS = new Set(['span', 'em', 'strong', 'br']);
+  function sanitizeRichHtml(value) {
+    const input = String(value ?? '');
+    const tagPattern = /<[^>]*>/g;
+    let output = '';
+    let last = 0;
+    let match;
+    const text = (part) => part.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    while ((match = tagPattern.exec(input)) !== null) {
+      output += text(input.slice(last, match.index));
+      const token = match[0];
+      const parsed = token.match(/^<\s*(\/)?\s*([a-zA-Z][a-zA-Z0-9-]*)(?:\s[^>]*)?>$/);
+      const tag = parsed && parsed[2].toLowerCase();
+      if (!parsed || !RICH_TAGS.has(tag)) {
+        output += esc(token);
+      } else if (parsed[1]) {
+        output += `</${tag}>`;
+      } else {
+        const classMatch = token.match(/\sclass\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+        const classValue = classMatch && (classMatch[1] ?? classMatch[2] ?? classMatch[3] ?? '');
+        const safeClass = classValue && /^[a-zA-Z0-9_ -]+$/.test(classValue) ? classValue : '';
+        output += `<${tag}${safeClass ? ` class="${safeClass}"` : ''}>`;
+      }
+      last = tagPattern.lastIndex;
+    }
+    return output + text(input.slice(last));
+  }
+
+  const rich = (ctx, key) => sanitizeRichHtml(ctx.t(key));
 
   /** WhatsApp deep link, optionally with a prefilled message. */
   function waLink(e164, msg) {
-    return `https://wa.me/${e164}${msg ? '?text=' + encodeURIComponent(msg) : ''}`;
+    const phone = String(e164 ?? '').replace(/\D/g, '');
+    return `https://wa.me/${phone}${msg ? '?text=' + encodeURIComponent(msg) : ''}`;
   }
 
   const WA_PATH =
@@ -50,7 +84,7 @@
       `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${WA_PATH}"/></svg>`,
   };
 
-  Object.assign(ns, { esc, txt, rich, waLink, icons });
+  Object.assign(ns, { esc, txt, rich, sanitizeRichHtml, waLink, icons });
 
   /* ------------------------------ intro splash ----------------------------- */
 
@@ -178,7 +212,7 @@
   ns.waFab = function (ctx) {
     const main = ctx.contacts[0];
     return `
-<a class="wa-fab" id="wa-fab-link" href="https://wa.me/${main.e164}" target="_blank" rel="noopener" aria-label="WhatsApp">
+<a class="wa-fab" id="wa-fab-link" href="${esc(waLink(main.e164))}" target="_blank" rel="noopener" aria-label="WhatsApp">
   ${icons.wa(26)}
   <span class="wa-pulse" aria-hidden="true"></span>
 </a>`;

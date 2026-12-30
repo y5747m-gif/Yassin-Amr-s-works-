@@ -44,9 +44,32 @@ CREATE TABLE IF NOT EXISTS public.site_content (
   PRIMARY KEY (scope, path)
 );
 
+CREATE TABLE IF NOT EXISTS public.aso_push_subscriptions (
+  endpoint text PRIMARY KEY,
+  p256dh text NOT NULL,
+  auth text NOT NULL,
+  lang text NOT NULL DEFAULT 'ar',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS aso_push_subscriptions_updated_idx
+  ON public.aso_push_subscriptions (updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.aso_push_config (
+  id integer PRIMARY KEY,
+  public_key text NOT NULL,
+  private_key text NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
 ALTER TABLE public.projects ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE public.site_content ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.aso_push_subscriptions ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.aso_push_config ENABLE ROW LEVEL SECURITY;
 
 DO $$
 BEGIN
