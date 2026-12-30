@@ -11,3 +11,7 @@ data/
 node_modules/
 .DS_Store
 *.log
+
+# Local Android builds and downloaded release artifacts (not source)
+dist/
+*.apk

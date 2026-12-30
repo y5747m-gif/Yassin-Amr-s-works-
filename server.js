@@ -4,6 +4,7 @@
  *  - Serves the static site from ./public
  *  - GET    /api/analyze?url=...           → reads a website's public metadata (5s max timeout)
  *  - GET    /api/projects                  → the published portfolio (public)
+ *  - GET    /api/store                     → live Astor Tanzeef catalog (public)
  *  - POST   /api/projects                  → add a project immediately to DB (owner only)
  *  - POST   /api/projects/:id/metadata     → background metadata enrichment (owner only)
  *  - PUT    /api/projects/:id (or ?id=...) → update a project in DB (owner only)
@@ -28,6 +29,7 @@ const zlib = require('node:zlib');
 const dns = require('node:dns').promises;
 const { parseSiteMeta } = require('./public/js/parse.js');
 const db = require('./lib/db.js');
+const store = require('./lib/store.js');
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -54,6 +56,9 @@ const MIME = {
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.apk': 'application/vnd.android.package-archive',
+  '.zip': 'application/zip',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
@@ -511,6 +516,9 @@ function getStaticEntry(filePath, stat, ext) {
 
 function serveStatic(req, res, pathname) {
   if (pathname === '/') pathname = '/index.html';
+  // The request handler removes trailing slashes, so both /store and /store/
+  // arrive here as /store. Serve the standalone app shell explicitly.
+  if (pathname === '/store' || pathname === '/store/') pathname = '/store/index.html';
   const filePath = path.normalize(path.join(PUBLIC_DIR, pathname));
   if (!filePath.startsWith(PUBLIC_DIR)) {
     res.writeHead(403);
@@ -523,7 +531,8 @@ function serveStatic(req, res, pathname) {
     }
     const ext = path.extname(filePath).toLowerCase();
     const contentType = MIME[ext] || 'application/octet-stream';
-    const cacheControl = ext === '.html' ? 'no-cache' : 'public, max-age=3600';
+    const isAppShell = ext === '.html' || ext === '.webmanifest' || path.basename(filePath) === 'sw.js';
+    const cacheControl = isAppShell ? 'no-cache' : 'public, max-age=3600';
 
     try {
       const entry = getStaticEntry(filePath, stat, ext);
@@ -598,6 +607,14 @@ async function requestHandler(req, res) {
 
   try {
     const p = resolveRequestPath(url, url.pathname.replace(/\/+$/, '') || '/');
+
+    // A single live catalog feeds the website, the installable store and any
+    // Android WebView wrapper. It is public read-only data; project writes stay
+    // behind the existing owner-only routes.
+    if (p === '/api/store') {
+      if (req.method !== 'GET') { res.writeHead(405); return res.end(); }
+      return sendJson(res, 200, await store.getStorePayload(db));
+    }
 
     if (p === '/api/analyze') {
       if (req.method !== 'GET') { res.writeHead(405); return res.end(); }

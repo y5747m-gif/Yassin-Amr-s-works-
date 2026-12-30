@@ -29,6 +29,7 @@ const I18N = {
 
     'nav.services': 'Services',
     'nav.work': 'Our Work',
+    'nav.store': 'Astor Store',
     'nav.about': 'About',
     'nav.contact': 'Contact',
 
@@ -173,6 +174,7 @@ const I18N = {
 
     'nav.services': 'خدماتنا',
     'nav.work': 'أعمالنا',
+    'nav.store': 'استور تنظيف',
     'nav.about': 'من نحن',
     'nav.contact': 'تواصل',
 

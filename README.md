@@ -133,6 +133,7 @@ Security details: password compared with `crypto.timingSafeEqual`, HMAC-signed
 | Method | Route | Auth | Purpose |
 |---|---|---|---|
 | `GET` | `/api/projects` | public | published portfolio |
+| `GET` | `/api/store` | public | live Astor Tanzeef catalog, merged with published projects |
 | `POST` | `/api/projects` | owner | add a project (body: `{url, title, description, image, favicon, host}`) |
 | `DELETE` | `/api/projects?id=…` | owner | remove a project |
 | `POST` | `/api/login` | — | `{username, password}` → sets the session cookie |
@@ -171,6 +172,27 @@ portfolio from partial writes or server restarts. The site ships with no demo ca
 demo screens. Existing legacy demo cards are removed automatically on startup, while
 owner-added projects are retained.
 
+## 🛍️ Astor Tanzeef — the phone store
+
+Open **`/store/`** for the bilingual **استور تنظيف / Astor Tanzeef** storefront. Its
+`public/store/catalog.json` contains the scanned GitHub work (all 26 repositories,
+including three source-only entries where no homepage was published), plus the
+existing Nova OS portfolio site. Cards are sorted A–Z in the active language, with
+search, category filters, separate English/Arabic font stacks and RTL support.
+
+The top **Download / Install** button uses the browser install prompt when available
+and otherwise shows phone installation instructions. The manifest and service worker
+make it an installable PWA with an offline fallback. The store polls `/api/store`
+when opened, focused and every 30 seconds; that endpoint overlays the same published
+projects and visibility settings as Pixelio, so a new owner-added website appears in
+the store without a duplicate card. Edits and new entries in `public/js/views/sites.js`
+are read by the same endpoint as well.
+
+For a native APK, use an Android WebView wrapper whose start URL is the deployed
+**`/store/`** URL. It consumes the same `/api/store` feed and therefore receives the
+same updates as the website and installed PWA. No signed APK binary is checked into
+this repository; build and sign that wrapper with a JDK/Android SDK release pipeline.
+
 ## 🧩 How the page is built
 
 The whole page is rendered by JavaScript. There is no framework and no build step: the
@@ -199,8 +221,9 @@ browser runs the same plain scripts that are in the repository.
 ## 📁 Structure
 
 ```
-server.js                 Static server + auth + projects API + content API + /api/analyze
+server.js                 Static server + auth + projects/content/store APIs + /api/analyze
 lib/db.js                 Storage layer: Supabase when configured, atomic JSON files otherwise
+lib/store.js              Static catalog + live website project merge + A–Z sorting
 lib/schema.js             Database schema, written in JavaScript (single source of truth)
 api/index.js              Vercel serverless entry point (re-exports server.js)
 scripts/migrate.js        Applies the schema (with SUPABASE_DB_URL) + migrates data/*.json → Supabase
@@ -210,6 +233,7 @@ data/projects.json        Live portfolio, written atomically by the server (git-
 data/content.json         Every owner-edited word/number/image link (git-ignored)
 public/
   index.html              Shell: <head> metadata, empty #app mount point, script tags
+  store/                  Astor Tanzeef: bilingual cards, PWA manifest, service worker and live sync
   css/style.css           Light theme tokens, glass cubes, device frames, waves, intro, edit-mode styling
   js/views/shell.js       Page frame: intro, background, navigation, WhatsApp button, shared helpers
   js/views/sections.js    Hero, marquee, services, portfolio + owner panel, about, contact + footer
@@ -222,6 +246,7 @@ test/
   owner.test.js           Owner flows, run against a JSDOM copy of the page
   views.test.js           Views: element ids, escaping, language, layout the stylesheet relies on
   sites.test.js           Built-in sites: the list, entry buttons, de-duplication, hide & restore
+  store.test.js           Catalog coverage, sorting, live merge and PWA shell checks
   vercel-routing.test.js  API routing through the Vercel rewrite
 ```
 

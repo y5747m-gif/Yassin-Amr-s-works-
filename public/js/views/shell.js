@@ -121,6 +121,7 @@
   const NAV_LINKS = [
     { key: 'nav.services', href: '#services' },
     { key: 'nav.work', href: '#work' },
+    { key: 'nav.store', href: '/store/' },
     { key: 'nav.about', href: '#about' },
     { key: 'nav.contact', href: '#contact' },
   ];

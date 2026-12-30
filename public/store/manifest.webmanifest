@@ -1,0 +1,44 @@
+{
+  "id": "/store/",
+  "name": "استور تنظيف · Astor Tanzeef",
+  "short_name": "Astor Tanzeef",
+  "description": "كل تطبيقات ومواقع ياسين عمرو في متجر واحد مرتّب. · Every app and website by Yassin Amr in one clean store.",
+  "lang": "ar",
+  "dir": "auto",
+  "start_url": "/store/",
+  "scope": "/store/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "any",
+  "background_color": "#f5f8f7",
+  "theme_color": "#0f766e",
+  "categories": ["business", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "/store/assets/store-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/store/assets/store-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "All apps · كل التطبيقات",
+      "short_name": "Apps",
+      "url": "/store/#catalog",
+      "icons": [{ "src": "/store/assets/store-icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Pixelio Studio",
+      "short_name": "Pixelio",
+      "url": "/",
+      "icons": [{ "src": "/store/assets/store-icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}
