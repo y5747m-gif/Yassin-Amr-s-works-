@@ -8,6 +8,7 @@ def publicStoreDir = rootProject.projectDir.toPath().getParent().resolve('public
 def generatedAssetsDir = file("$buildDir/generated/assets")
 
 tasks.register('prepareStoreAssets', Copy) {
+    destinationDir = generatedAssetsDir
     from(publicStoreDir) {
         into 'store'
         exclude 'index.html'
@@ -16,6 +17,7 @@ tasks.register('prepareStoreAssets', Copy) {
 }
 
 tasks.register('prepareStoreHtml', Copy) {
+    destinationDir = generatedAssetsDir
     from(publicStoreDir) {
         include 'index.html'
         into 'store'
