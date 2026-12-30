@@ -63,6 +63,7 @@ export function Timeline() {
     e.stopPropagation();
     const s = getState();
     if (!s.selection.includes(l.id)) select([l.id]);
+    if (l.locked) return;
     dragRef.current = { kind, id: l.id, sx: e.clientX, start: l.start, dur: l.duration, before: s.project, moved: false };
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
   };
@@ -147,7 +148,13 @@ export function Timeline() {
                     <div className="edge left" onPointerDown={(e) => onBarDown(e, l, 'left')} onPointerMove={onBarMove} onPointerUp={onBarUp} />
                     <span className="bar-label">{l.name}</span>
                     {keyTimes(l).map((kt) => (
-                      <i key={kt} className="kf" style={{ left: kt * zoom }} />
+                      <i
+                        key={kt}
+                        className="kf"
+                        style={{ left: kt * zoom }}
+                        title={`${kt.toFixed(2)}s`}
+                        onPointerDown={(e) => { e.stopPropagation(); setTime(off + l.start + kt); }}
+                      />
                     ))}
                     <div className="edge right" onPointerDown={(e) => onBarDown(e, l, 'right')} onPointerMove={onBarMove} onPointerUp={onBarUp} />
                   </div>

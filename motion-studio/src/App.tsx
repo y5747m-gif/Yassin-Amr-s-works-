@@ -7,7 +7,7 @@ import { Inspector } from './components/Inspector';
 import { useStore, useT } from './hooks';
 import {
   getState, setState, setTime, togglePlay, undo, redo, deleteSelected, duplicateSelected,
-  splitAtPlayhead, setTool, groupSelected, scheduleSave,
+  splitAtPlayhead, setTool, groupSelected, scheduleSave, copySelected, pasteClipboard,
 } from './store';
 import { ensureMedia, ensureAudio } from './media';
 
@@ -71,6 +71,8 @@ export default function App() {
       if (mod && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); redo(); return; }
       if (mod && k === 'd') { e.preventDefault(); duplicateSelected(); return; }
       if (mod && k === 'g') { e.preventDefault(); groupSelected(); return; }
+      if (mod && k === 'c') { e.preventDefault(); copySelected(); return; }
+      if (mod && k === 'v') { e.preventDefault(); pasteClipboard(); return; }
       if (e.key === ' ') { e.preventDefault(); ensureAudio(); togglePlay(); return; }
       if (e.key === 'Delete' || e.key === 'Backspace') { if (getState().tool === 'select') { e.preventDefault(); deleteSelected(); } return; }
       if (k === 'v') setTool('select');

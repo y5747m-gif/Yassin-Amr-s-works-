@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
     "android:sync": "npm run build && npx cap sync android",
-    "android:init": "npx cap add android"
+    "android:init": "npx cap add android",
+    "test": "vitest run"
   },
   "dependencies": {
     "@capacitor/android": "^6.1.2",
@@ -24,6 +25,7 @@
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
     "typescript": "^5.6.3",
-    "vite": "^5.4.11"
+    "vite": "^5.4.11",
+    "vitest": "^2.1.9"
   }
 }

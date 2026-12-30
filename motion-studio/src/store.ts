@@ -492,3 +492,24 @@ export function scheduleSave() {
 export function replaceProject(p: Project) {
   setState({ project: p, past: [], future: [], selection: [], editPath: [], time: 0 });
 }
+
+// ---------- clipboard (copy / paste layers) ----------
+let clipboard: Layer[] = [];
+
+export function copySelected() {
+  const s = state;
+  const list = ctxList(s.project.layers, s.editPath);
+  clipboard = list.filter((l) => s.selection.includes(l.id)).map(cloneTree);
+  if (clipboard.length) toast(`${clipboard.length} ✓`);
+}
+
+export function pasteClipboard() {
+  if (!clipboard.length) return;
+  const s = state;
+  const off = ctxOffset(s.project.layers, s.editPath);
+  const base = Math.min(...clipboard.map((c) => c.start));
+  const at = Math.max(0, s.time - off);
+  const items = clipboard.map((c) => ({ ...cloneTree(c), start: c.start - base + at }));
+  commit((p) => ({ ...p, layers: mapCtx(p.layers, s.editPath, (list) => [...list, ...items]) }));
+  setState({ selection: items.map((i) => i.id) });
+}
