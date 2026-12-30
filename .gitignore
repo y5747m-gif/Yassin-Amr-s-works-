@@ -16,4 +16,4 @@ node_modules/
 dist/
 *.apk
 # The distributable APK is intentionally public so the store can link to it.
-!public/Astor-Tanzeef.apk
+!public/ASO-Store.apk

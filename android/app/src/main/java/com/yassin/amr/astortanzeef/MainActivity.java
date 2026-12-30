@@ -25,7 +25,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
-/** A dependency-free native shell for the bilingual Astor Tanzeef store. */
+/** A dependency-free native ASO Store shell for the bilingual storefront. */
 public class MainActivity extends Activity {
     private static final String STORE_URL = "file:///android_asset/store/index.html";
     private static final String CATALOG_URL = "https://yassin-amr-s-works.vercel.app/api/store";

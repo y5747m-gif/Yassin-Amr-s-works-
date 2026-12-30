@@ -63,6 +63,8 @@ test('the APK bridge loads the live catalog without a browser CORS request', asy
   const { doc } = await bootStore(t, { nativeCatalog: liveCatalog });
   assert.equal(doc.querySelectorAll('.app-card').length, catalog.items.length + 1);
   assert.ok([...doc.querySelectorAll('.card-title')].some((card) => card.textContent === 'Native Live App'));
+  doc.querySelector('[data-pwa-install]').click();
+  assert.match(doc.querySelector('#store-toast').textContent, /ASO Store/);
 });
 
 test('the APK reads its bundled catalog when the live request is unavailable', async (t) => {

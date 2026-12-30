@@ -1,4 +1,4 @@
-name: Build Astor Tanzeef APK
+name: Build ASO Store APK
 
 on:
   workflow_dispatch:
@@ -33,12 +33,15 @@ jobs:
           "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Build signed debug APK
-        run: cd android && ./gradlew :app:assembleDebug --no-daemon --stacktrace
+        run: |
+          cd android
+          ./gradlew :app:assembleDebug --no-daemon --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/ASO-Store.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: astor-tanzeef-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: aso-store-apk
+          path: android/app/build/outputs/apk/debug/ASO-Store.apk
           if-no-files-found: error
           retention-days: 30

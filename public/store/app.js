@@ -48,6 +48,7 @@
       'install.try': 'Try install again',
       'install.close': 'Close',
       'install.already': 'Astor Tanzeef is already installed. Open it from your home screen.',
+      'install.nativeAlready': 'ASO Store is already installed. Open it from your home screen.',
       'install.success': 'Astor Tanzeef was installed.',
       'install.cancelled': 'Installation was cancelled. You can try again any time.',
       'card.open': 'Open app',
@@ -105,6 +106,7 @@
       'install.try': 'حاول التثبيت مرة أخرى',
       'install.close': 'إغلاق',
       'install.already': 'استور تنظيف مثبت بالفعل. افتحه من الشاشة الرئيسية.',
+      'install.nativeAlready': 'تطبيق ASO Store مثبت بالفعل. افتحه من الشاشة الرئيسية.',
       'install.success': 'تم تثبيت استور تنظيف.',
       'install.cancelled': 'تم إلغاء التثبيت. يمكنك المحاولة مرة أخرى في أي وقت.',
       'card.open': 'افتح التطبيق',
@@ -398,7 +400,7 @@
 
   async function requestInstall() {
     if (NATIVE_BRIDGE) {
-      showToast(t('install.already'));
+      showToast(t('install.nativeAlready'));
       return;
     }
     if (state.deferredPrompt) {

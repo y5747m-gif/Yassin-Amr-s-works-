@@ -189,7 +189,7 @@ projects and visibility settings as Pixelio, so a new owner-added website appear
 the store without a duplicate card. Edits and new entries in `public/js/views/sites.js`
 are read by the same endpoint as well.
 
-A debug-signed native APK is included at **`public/Astor-Tanzeef.apk`**. It is an
+A debug-signed native APK is included at **`public/ASO-Store.apk`**. It is an
 Android WebView shell for the bundled bilingual store, with an offline catalog read
 directly from APK assets and a native HTTPS bridge to the same live `/api/store`
 feed. Rebuild it with the Gradle configuration in `android/` or the workflow in

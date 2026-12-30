@@ -1,6 +1,6 @@
-# Astor Tanzeef Android APK
+# ASO Store Android APK
 
-This is a small native Android WebView shell for **استور تنظيف / Astor Tanzeef**.
+This is a small native Android WebView shell for the **استور تنظيف / Astor Tanzeef** storefront, packaged with the Android app name **ASO Store**.
 It has no third-party Android dependencies.
 
 - The current bilingual store is copied into the APK as `assets/store/` during
@@ -22,11 +22,12 @@ cd android
 ./gradlew :app:assembleDebug
 ```
 
-The signed debug APK is written to
-`app/build/outputs/apk/debug/app-debug.apk`.
+The Gradle debug output is `app/build/outputs/apk/debug/app-debug.apk`; the
+workflow copies it to **`app/build/outputs/apk/debug/ASO-Store.apk`** before
+uploading the `aso-store-apk` artifact.
 
 The workflow `.github/workflows/astor-apk.yml` performs the same build on GitHub
-Actions and uploads `astor-tanzeef-apk` as an Actions artifact. Debug signing is
+Actions and uploads `aso-store-apk` as an Actions artifact. Debug signing is
 suitable for installation and testing. For Google Play or a public release, create
 a release keystore and configure a release signing config; do not reuse a debug
 keystore for a production release.

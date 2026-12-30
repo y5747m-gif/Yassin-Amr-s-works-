@@ -111,8 +111,8 @@ test('the installable app shell, fonts and download controls are present', () =>
   const manifest = JSON.parse(read('public/store/manifest.webmanifest'));
   const worker = read('public/store/sw.js');
   assert.match(html, /data-download-store/);
-  assert.match(html, /Astor-Tanzeef\.apk/);
-  assert.ok(fs.existsSync(path.join(root, 'public', 'Astor-Tanzeef.apk')));
+  assert.match(html, /ASO-Store\.apk/);
+  assert.ok(fs.existsSync(path.join(root, 'public', 'ASO-Store.apk')));
   assert.match(html, /manifest\.webmanifest/);
   assert.match(html, /Tajawal/);
   assert.match(html, /Space\+Grotesk/);
