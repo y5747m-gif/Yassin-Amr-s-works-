@@ -1,0 +1,69 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The web store is copied into the APK at build time. This keeps the native
+// app self-contained for offline use while /api/store supplies live updates.
+def publicStoreDir = rootProject.projectDir.toPath().getParent().resolve('public/store').toFile()
+def generatedAssetsDir = file("$buildDir/generated/assets")
+
+tasks.register('prepareStoreAssets', Copy) {
+    destinationDir = generatedAssetsDir
+    from(publicStoreDir) {
+        into 'store'
+        exclude 'index.html'
+    }
+    outputs.dir generatedAssetsDir
+}
+
+tasks.register('prepareStoreHtml', Copy) {
+    destinationDir = generatedAssetsDir
+    from(publicStoreDir) {
+        include 'index.html'
+        into 'store'
+        filter { String line ->
+            line.replace('href="/store/', 'href="./')
+                .replace('src="/store/', 'src="./')
+                .replace('href="/"', 'href="https://yassin-amr-s-works.vercel.app/"')
+        }
+    }
+    outputs.dir generatedAssetsDir
+}
+
+tasks.named('preBuild') {
+    dependsOn 'prepareStoreAssets', 'prepareStoreHtml'
+}
+
+android {
+    namespace 'com.yassin.amr.astortanzeef'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.yassin.amr.astortanzeef'
+        minSdk 23
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main {
+            assets.srcDirs += [generatedAssetsDir]
+        }
+    }
+
+    lint {
+        abortOnError false
+    }
+}

@@ -16,9 +16,9 @@ const schema = require('../lib/schema.js');
 
 const ROOT = path.join(__dirname, '..');
 
-test('schema is defined in JavaScript: both tables with their columns', () => {
+test('schema is defined in JavaScript: portfolio and private push tables with their columns', () => {
   const tables = new Map(schema.SCHEMA.tables.map((t) => [t.name, t]));
-  assert.deepEqual([...tables.keys()], ['projects', 'site_content']);
+  assert.deepEqual([...tables.keys()], ['projects', 'site_content', 'aso_push_subscriptions', 'aso_push_config']);
 
   const projectCols = tables.get('projects').columns.map((c) => c.name);
   assert.deepEqual(projectCols, [
@@ -29,6 +29,12 @@ test('schema is defined in JavaScript: both tables with their columns', () => {
   const contentCols = tables.get('site_content').columns.map((c) => c.name);
   assert.deepEqual(contentCols, ['scope', 'path', 'value', 'updated_at']);
   assert.deepEqual(tables.get('site_content').primaryKey, ['scope', 'path']);
+  assert.deepEqual(tables.get('aso_push_subscriptions').columns.map((c) => c.name), [
+    'endpoint', 'p256dh', 'auth', 'lang', 'created_at', 'updated_at',
+  ]);
+  assert.deepEqual(tables.get('aso_push_config').columns.map((c) => c.name), [
+    'id', 'public_key', 'private_key', 'updated_at',
+  ]);
 });
 
 test('rendered statements are idempotent DDL for tables, indexes, RLS and policies', () => {
@@ -42,7 +48,9 @@ test('rendered statements are idempotent DDL for tables, indexes, RLS and polici
   assert.match(sql, /CREATE INDEX IF NOT EXISTS projects_order_created_idx\n {2}ON public\.projects \("order" ASC, created_at DESC\);/);
   assert.match(sql, /CREATE INDEX IF NOT EXISTS projects_visible_idx\n {2}ON public\.projects \(visible\);/);
 
-  assert.equal((sql.match(/ENABLE ROW LEVEL SECURITY/g) || []).length, 2);
+  assert.equal((sql.match(/ENABLE ROW LEVEL SECURITY/g) || []).length, 4);
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.aso_push_subscriptions \(/);
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.aso_push_config \(/);
 
   assert.match(sql, /CREATE POLICY "Public can read visible projects"\n {6}ON public\.projects FOR SELECT\n {6}USING \(visible = true\);/);
   assert.match(sql, /CREATE POLICY "Public can read site content"\n {6}ON public\.site_content FOR SELECT\n {6}USING \(true\);/);

@@ -29,6 +29,7 @@ const I18N = {
 
     'nav.services': 'Services',
     'nav.work': 'Our Work',
+    'nav.store': 'ASO Store',
     'nav.about': 'About',
     'nav.contact': 'Contact',
 
@@ -173,6 +174,7 @@ const I18N = {
 
     'nav.services': 'خدماتنا',
     'nav.work': 'أعمالنا',
+    'nav.store': 'ASO Store',
     'nav.about': 'من نحن',
     'nav.contact': 'تواصل',
 
@@ -518,6 +520,25 @@ function esc(s) {
     .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 }
 
+function richHtml(value) {
+  const views = window.PixelioViews;
+  return views && typeof views.sanitizeRichHtml === 'function'
+    ? views.sanitizeRichHtml(value)
+    : esc(value);
+}
+
+function safeUrl(value, { relative = false } = {}) {
+  const raw = String(value ?? '').trim();
+  if (!raw) return '';
+  if (relative && raw.startsWith('/') && !raw.startsWith('//') && !raw.startsWith('/\\')) return raw;
+  try {
+    const url = new URL(raw, window.location.href);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : '';
+  } catch {
+    return '';
+  }
+}
+
 /* --------------------------------- toast ----------------------------------- */
 
 let toastTimer = null;
@@ -713,7 +734,7 @@ function applyAttributeBindings() {
   if (metaDesc) metaDesc.setAttribute('content', t('meta.description'));
 
   $$('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
-  $$('[data-i18n-html]').forEach((el) => { el.innerHTML = t(el.dataset.i18nHtml); });
+  $$('[data-i18n-html]').forEach((el) => { el.innerHTML = richHtml(t(el.dataset.i18nHtml)); });
   $$('[data-i18n-ph]').forEach((el) => { el.placeholder = t(el.dataset.i18nPh); });
   $$('[data-i18n-title]').forEach((el) => {
     el.title = t(el.dataset.i18nTitle);
@@ -780,8 +801,10 @@ const SVC_ICONS = [
 ];
 
 /* WhatsApp deep link with a prefilled message (kept in sync with the owner's numbers). */
-const waLink = (e164, msg) =>
-  `https://wa.me/${e164}${msg ? '?text=' + encodeURIComponent(msg) : ''}`;
+const waLink = (e164, msg) => {
+  const phone = String(e164 ?? '').replace(/\D/g, '');
+  return `https://wa.me/${phone}${msg ? '?text=' + encodeURIComponent(msg) : ''}`;
+};
 
 
 function buildServices() {
@@ -871,7 +894,13 @@ function buildShowcase() {
   const stack = $('#hero-stack');
   const dots = $('#hero-dots');
   if (!stack || !dots) return;
-  const shots = effectiveShowcase();
+  const shots = effectiveShowcase()
+    .map((shot) => ({
+      ...shot,
+      src: safeUrl(shot.src, { relative: true }),
+      url: safeUrl(shot.url),
+    }))
+    .filter((shot) => shot.src);
   const emptyText = t('showcase.empty');
   const nextKey = shots.length
     ? shots.map((s) => `${s.cover ? 'cover' : 'pan'}:${s.src}:${s.url || ''}:${s.title || ''}`).join('|')
@@ -949,10 +978,11 @@ function captureGuard(p) {
 function posterMarkup(p) {
   const initial = esc(((p.host || p.title || '•')[0] || '•').toUpperCase());
   const accent = /^#[0-9a-f]{3,8}$/i.test(String(p.accent || '')) ? p.accent : '';
+  const favicon = safeUrl(p.favicon, { relative: true });
   return `
           <div class="shot-poster"${accent ? ` style="--poster:${esc(accent)}"` : ''}>
-            ${p.favicon
-              ? `<img class="poster-icon" src="${esc(p.favicon)}" alt="" decoding="async" loading="lazy" onerror="this.remove()">`
+            ${favicon
+              ? `<img class="poster-icon" src="${esc(favicon)}" alt="" decoding="async" loading="lazy" onerror="this.remove()">`
               : `<span class="poster-letter">${initial}</span>`}
             <strong class="poster-title">${esc(projTitle(p))}</strong>
             <span class="poster-host" dir="ltr">${esc(p.host || '')}</span>
@@ -961,11 +991,14 @@ function posterMarkup(p) {
 
 function cardTemplate(p, index) {
   const enterLabel = esc(t('card.enter'));
-  const media = `<div class="shot${p.cover ? ' cover' : ''}">${posterMarkup(p)}${p.image
-    ? `<img class="shot-img" src="${esc(p.image)}" alt="${esc(projTitle(p))}" decoding="async" loading="lazy"${captureGuard(p)} onerror="this.remove()">`
+  const projectUrl = safeUrl(p.url) || '#';
+  const image = safeUrl(p.image, { relative: true });
+  const favicon = safeUrl(p.favicon, { relative: true });
+  const media = `<div class="shot${p.cover ? ' cover' : ''}">${posterMarkup(p)}${image
+    ? `<img class="shot-img" src="${esc(image)}" alt="${esc(projTitle(p))}" decoding="async" loading="lazy"${captureGuard(p)} onerror="this.remove()">`
     : ''}</div>`;
 
-  const fav = p.favicon ? `<img src="${esc(p.favicon)}" alt="" decoding="async" loading="lazy" onerror="this.remove()">` : '';
+  const fav = favicon ? `<img src="${esc(favicon)}" alt="" decoding="async" loading="lazy" onerror="this.remove()">` : '';
   const isBuiltin = Boolean(p.builtin);
   const admin = isOwner
     ? `<div class="project-admin-actions">${isBuiltin ? '' : `<button class="btn-project-edit" type="button" title="${esc(t('project.edit'))}" aria-label="${esc(t('project.edit'))}">✎</button>`}<button class="btn-remove${isBuiltin ? ' btn-hide-site' : ''}" type="button" title="${esc(t(isBuiltin ? 'card.hide' : 'card.remove'))}" aria-label="${esc(t(isBuiltin ? 'card.hide' : 'card.remove'))}">✕</button></div>`
@@ -979,7 +1012,7 @@ function cardTemplate(p, index) {
       <div class="device-body">
         <span class="notch" aria-hidden="true"></span>
         <span class="cam" aria-hidden="true"></span>
-        <a class="device-screen" href="${esc(p.url)}" target="_blank" rel="noopener" aria-label="${esc(projTitle(p))}">
+        <a class="device-screen" href="${esc(projectUrl)}" target="_blank" rel="noopener" aria-label="${esc(projTitle(p))}">
           <div class="screen-stack">${media}</div>
           <span class="screen-enter" aria-hidden="true"><span data-i18n="card.enter" data-no-edit>${enterLabel}</span><span aria-hidden="true">↗</span></span>
           <span class="screen-shine" aria-hidden="true"></span>
@@ -989,11 +1022,11 @@ function cardTemplate(p, index) {
       <div class="device-shadow" aria-hidden="true"></div>
     </div>
     <div class="work-info">
-      <h3 class="work-title"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(projTitle(p))}</a></h3>
+      <h3 class="work-title"><a href="${esc(projectUrl)}" target="_blank" rel="noopener">${esc(projTitle(p))}</a></h3>
       ${projDesc(p) ? `<p class="work-desc">${esc(projDesc(p))}</p>` : ''}
       <div class="work-meta">
         <span class="work-host" dir="ltr">${fav}${esc(p.host || '')}</span>
-        <a class="btn-enter" href="${esc(p.url)}" target="_blank" rel="noopener" title="${esc(projTitle(p))}">
+        <a class="btn-enter" href="${esc(projectUrl)}" target="_blank" rel="noopener" title="${esc(projTitle(p))}">
           <span data-i18n="card.enter">${enterLabel}</span>
           <span class="btn-enter-arrow" aria-hidden="true">↗</span>
         </a>
@@ -1313,7 +1346,25 @@ function wireEditableOnce(el) {
   el.addEventListener('focus', () => {
     if (!editingOn) return;
     const info = editableInfo(el);
-    before = info && info.html ? el.innerHTML : el.textContent;
+    before = info && info.html ? richHtml(el.innerHTML) : el.textContent;
+    if (info && info.html && el.innerHTML !== before) el.innerHTML = before;
+  });
+
+  // Rich fields still support the owner's simple formatting, but pasted HTML
+  // is reduced to plain text before it can become a live DOM element.
+  el.addEventListener('paste', (event) => {
+    if (!editingOn || !editableInfo(el) || !editableInfo(el).html) return;
+    event.preventDefault();
+    const pasted = event.clipboardData ? event.clipboardData.getData('text/plain') : '';
+    if (pasted && typeof document.execCommand === 'function') {
+      document.execCommand('insertText', false, pasted);
+    }
+  });
+  el.addEventListener('input', () => {
+    const info = editableInfo(el);
+    if (!editingOn || !info || !info.html) return;
+    const clean = richHtml(el.innerHTML);
+    if (clean !== el.innerHTML) el.innerHTML = clean;
   });
 
   el.addEventListener('keydown', (e) => {
@@ -1347,7 +1398,8 @@ function wireEditableOnce(el) {
 async function commitEdit(el, before) {
   const info = editableInfo(el);
   if (!info) return;
-  const now = (info.html ? el.innerHTML : el.textContent).trim();
+  const now = (info.html ? richHtml(el.innerHTML) : el.textContent).trim();
+  if (info.html && el.innerHTML !== now) el.innerHTML = now;
   const prev = before.trim();
   if (now === prev) return;
 
@@ -1384,7 +1436,7 @@ async function resetField(el) {
   const def = defaultValueFor(el, info);
   try {
     await resetContent(info.scope, info.path);
-    if (info.html) el.innerHTML = def; else el.textContent = def;
+    if (info.html) el.innerHTML = richHtml(def); else el.textContent = def;
     toast(t('owner.reset'), 'success');
     syncAfterContentChange(info.path);
   } catch {

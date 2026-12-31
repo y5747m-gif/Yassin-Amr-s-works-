@@ -95,6 +95,19 @@ test('translated text is escaped unless its key is marked as rich markup', () =>
   assert.ok(html.includes('<em>Pixelio</em>'), 'data-i18n-html text keeps its markup');
 });
 
+test('rich owner content cannot inject elements, event handlers or scripts', () => {
+  const hostile = '<span class="grad" onclick="alert(1)">Safe</span><img src=x onerror="alert(2)"><script>alert(3)</script>';
+  const html = renderer().views.page(
+    context({ t: (key) => (key === 'hero.title' ? hostile : t(key)) }),
+  );
+  assert.ok(html.includes('<span class="grad">Safe</span>'));
+  assert.ok(!html.includes('<img'));
+  assert.ok(!html.includes('<script'));
+  assert.ok(!html.includes('onclick="'));
+  assert.ok(!html.includes('onerror="'));
+  assert.ok(html.includes('&lt;img'), 'the hostile tag is inert escaped text');
+});
+
 test('WhatsApp links and the footer follow the numbers the owner has set', () => {
   const html = renderer().views.page(
     context({

@@ -1,0 +1,59 @@
+{
+  "name": "ASO Store",
+  "nameAr": "ASO Store",
+  "owner": "y5747m-gif",
+  "repositoryCount": 3,
+  "items": [
+    {
+      "id": "site-aso-ai",
+      "url": "https://t-m-d-ai.vercel.app/",
+      "host": "t-m-d-ai.vercel.app",
+      "title": "Aso AI",
+      "titleAr": "Aso AI — المساعد الذكي",
+      "description": "An Arabic AI assistant for chat, documents, images and everyday tasks.",
+      "descriptionAr": "مساعد ذكاء اصطناعي عربي للمحادثة والملفات والصور والمهام اليومية.",
+      "image": "https://t-m-d-ai.vercel.app/images/og-image.jpg",
+      "favicon": "https://t-m-d-ai.vercel.app/images/favicon-32.png",
+      "accent": "#6366f1",
+      "category": "AI",
+      "categoryAr": "ذكاء اصطناعي",
+      "repo": "T.M.D---AI",
+      "repoUrl": "https://github.com/y5747m-gif/T.M.D---AI",
+      "live": true
+    },
+    {
+      "id": "site-sound-aso",
+      "url": "https://nova-os-topaz-rho.vercel.app/",
+      "host": "nova-os-topaz-rho.vercel.app",
+      "title": "sound ASO",
+      "titleAr": "sound ASO — مشغل موسيقى",
+      "description": "A music player with local audio tools and optional music separation.",
+      "descriptionAr": "مشغل موسيقى مع أدوات صوتية محلية وإمكانية فصل الموسيقى اختياريًا.",
+      "image": "https://nova-os-topaz-rho.vercel.app/og-cover.jpg",
+      "favicon": null,
+      "accent": "#7c3aed",
+      "category": "Media",
+      "categoryAr": "وسائط",
+      "repo": "Nova-os",
+      "repoUrl": "https://github.com/y5747m-gif/Nova-os",
+      "live": true
+    },
+    {
+      "id": "site-hatsally",
+      "url": "https://muslim-wa-bas-ai-assistant-1.vercel.app/",
+      "host": "muslim-wa-bas-ai-assistant-1.vercel.app",
+      "title": "HatSally — هتصلي يعني هتصلي",
+      "titleAr": "هتصلي يعني هتصلي — منبه الفجر الذكي",
+      "description": "A prayer alarm that installs like a native app and works offline.",
+      "descriptionAr": "منبه صلاة يُثبَّت كتطبيق أصلي ويعمل بدون إنترنت.",
+      "image": "https://s.wordpress.com/mshots/v1/https%3A%2F%2Fmuslim-wa-bas-ai-assistant-1.vercel.app%2F?w=820&h=1180",
+      "favicon": "https://muslim-wa-bas-ai-assistant-1.vercel.app/icons/icon-512x512.png",
+      "accent": "#10b981",
+      "category": "Utility",
+      "categoryAr": "أدوات",
+      "repo": "moslm-we-bas-",
+      "repoUrl": "https://github.com/y5747m-gif/moslm-we-bas-",
+      "live": true
+    }
+  ]
+}

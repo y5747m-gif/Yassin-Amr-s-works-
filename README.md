@@ -7,7 +7,7 @@ Solutions** — a creative studio offering all types of graphic design and websi
 Pixelio gradient blue → violet → pink (`#168cff → #6c3bff → #e83baf`), with floating transparent
 3D glass cubes, soft glows and thin-line gradient icons.
 
-Zero dependencies. Node 18+ only.
+Node 18.17+ runtime. The optional Postgres driver, Web Push and pinned-DNS fetch dependencies are declared in `package.json`; local JSON storage works without Postgres.
 
 ```bash
 node server.js          # → http://localhost:3000   (PORT env to change)
@@ -112,27 +112,33 @@ bar, with a ↺ button per field to reset it. Editing a contact's phone number �
 inline or in settings — automatically updates every WhatsApp link, the `tel:`
 links, and the footer everywhere that number is quoted.
 
-Credentials come from environment variables — change them before going live:
+Credentials come only from environment variables. There is no built-in owner
+username or password; login remains disabled until both are configured. Set a
+long, random `SESSION_SECRET` in production so serverless instances can share
+sessions:
 
 ```bash
-OWNER_USER=owner \
+OWNER_USER='choose-a-username' \
 OWNER_PASS='choose-a-strong-one' \
 SESSION_SECRET='a-long-random-string' \
 node server.js
 ```
 
-Defaults are `owner` / `TWE@2026` (and a random session secret regenerated on every
-boot, which invalidates old sessions after a restart).
-
-Security details: password compared with `crypto.timingSafeEqual`, HMAC-signed
-`HttpOnly` / `SameSite=Lax` session cookie valid 12 hours, progressive lockout after
-5 failed attempts per IP, and every write endpoint re-checks the session.
+Without `SESSION_SECRET`, local development uses a random per-process key and
+restart invalidates old sessions. Security details: password compared with
+`crypto.timingSafeEqual`, HMAC-signed `HttpOnly` / `SameSite=Lax` session cookie
+valid 12 hours, progressive lockout after 5 failed attempts per IP, and every
+write endpoint re-checks the session.
 
 ## 🔌 API
 
 | Method | Route | Auth | Purpose |
 |---|---|---|---|
 | `GET` | `/api/projects` | public | published portfolio |
+| `GET` | `/api/store` | public | fixed three-app ASO Store catalog; database rows can only edit approved records |
+| `GET` | `/api/push/config` | public | public Web Push key and store URL (never the private key) |
+| `POST` | `/api/push/subscribe` | public device subscription | save a validated browser push subscription |
+| `POST` | `/api/push/unsubscribe` | public device subscription | remove a push subscription |
 | `POST` | `/api/projects` | owner | add a project (body: `{url, title, description, image, favicon, host}`) |
 | `DELETE` | `/api/projects?id=…` | owner | remove a project |
 | `POST` | `/api/login` | — | `{username, password}` → sets the session cookie |
@@ -171,6 +177,55 @@ portfolio from partial writes or server restarts. The site ships with no demo ca
 demo screens. Existing legacy demo cards are removed automatically on startup, while
 owner-added projects are retained.
 
+## 🛍️ ASO Store — the phone store
+
+Open **`/store/`** for the bilingual **ASO Store** storefront. Its
+`public/store/catalog.json` contains exactly three apps:
+
+- **Aso AI** — https://t-m-d-ai.vercel.app/
+- **sound ASO** — https://nova-os-topaz-rho.vercel.app/
+- **هتصلي يعني هتصلي (HatSally)** — https://muslim-wa-bas-ai-assistant-1.vercel.app/
+
+Cards are sorted A–Z in the active language, with search, category filters,
+separate English/Arabic font stacks and RTL support. The server allowlist in
+`lib/catalog-policy.js` is the final boundary: Pixelio built-ins, database rows,
+hidden-site settings and stale overlays cannot add a fourth app or replace an
+approved link. The offline JSON and the browser apply the same three-app check.
+
+The top **Download APK** button links to the native Android package. A separate
+**Install as PWA** option uses the browser install prompt when available and
+otherwise shows phone installation instructions. The manifest and service worker
+make it an installable PWA with an offline fallback. The store polls `/api/store`
+when opened, focused and every 30 seconds.
+
+### Device update alerts
+
+The **Enable update alerts** button requests notification permission and registers
+a Web Push subscription. When the owner adds or edits one of the three approved
+projects, the server sends a localized notification containing the app name, site
+name and canonical website link. The service worker validates the destination before
+opening it. Subscriptions and VAPID keys are stored in Postgres when
+`POSTGRES_URL`/`DATABASE_URL` is configured, through the Supabase service-role
+connection when `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are configured, or
+in git-ignored private JSON files under `data/` locally. Only the public VAPID key
+is sent to browsers. Disabling alerts also records a local opt-out so a reload
+does not silently subscribe the device again.
+
+For local push testing, set `PUBLIC_STORE_URL` to the public HTTPS origin and keep
+the server running; browser push requires a secure context. The Android APK also
+has a native notification bridge and a 30-second catalog snapshot check. It requests
+`POST_NOTIFICATIONS` on Android 13+, shows a native notification with the same app,
+site and link, and opens the app website when tapped. Native polling works while the
+Android process is running; browser Web Push is the appropriate channel for an
+installed PWA when the app is closed.
+
+A debug-signed native APK is included at **`public/ASO-Store.apk`**. It is an
+Android WebView shell for the bundled bilingual store, with an offline catalog read
+directly from APK assets and a native HTTPS bridge to the same live `/api/store`
+feed. Rebuild it with the Gradle configuration in `android/` or the workflow in
+`.github/workflows/aso-store-apk.yml`; use a separate release keystore for production
+signing.
+
 ## 🧩 How the page is built
 
 The whole page is rendered by JavaScript. There is no framework and no build step: the
@@ -199,8 +254,12 @@ browser runs the same plain scripts that are in the repository.
 ## 📁 Structure
 
 ```
-server.js                 Static server + auth + projects API + content API + /api/analyze
+server.js                 Static server + auth + projects/content/store APIs + /api/analyze
 lib/db.js                 Storage layer: Supabase when configured, atomic JSON files otherwise
+lib/store.js              Fixed three-app catalog + approved database overlays + sorting
+lib/catalog-policy.js     Server-side three-app URL allowlist and canonical links
+lib/notifications.js      Web Push validation, localized payloads and bounded fan-out
+lib/push-store.js         Postgres/Supabase or private local JSON push storage
 lib/schema.js             Database schema, written in JavaScript (single source of truth)
 api/index.js              Vercel serverless entry point (re-exports server.js)
 scripts/migrate.js        Applies the schema (with SUPABASE_DB_URL) + migrates data/*.json → Supabase
@@ -210,6 +269,7 @@ data/projects.json        Live portfolio, written atomically by the server (git-
 data/content.json         Every owner-edited word/number/image link (git-ignored)
 public/
   index.html              Shell: <head> metadata, empty #app mount point, script tags
+  store/                  ASO Store: bilingual cards, push UI, PWA manifest and service worker
   css/style.css           Light theme tokens, glass cubes, device frames, waves, intro, edit-mode styling
   js/views/shell.js       Page frame: intro, background, navigation, WhatsApp button, shared helpers
   js/views/sections.js    Hero, marquee, services, portfolio + owner panel, about, contact + footer
@@ -222,6 +282,10 @@ test/
   owner.test.js           Owner flows, run against a JSDOM copy of the page
   views.test.js           Views: element ids, escaping, language, layout the stylesheet relies on
   sites.test.js           Built-in sites: the list, entry buttons, de-duplication, hide & restore
+  store.test.js           Fixed catalog, allowlist, overlays and PWA shell checks
+  notifications.test.js   Push payload, endpoint validation and delivery fan-out
+  push-store.test.js      Private local VAPID/subscription persistence
+  security.test.js        SSRF redirects, response limits and session fallback checks
   vercel-routing.test.js  API routing through the Vercel rewrite
 ```
 

@@ -2,10 +2,10 @@
   "name": "pixelio-studio",
   "version": "1.0.0",
   "private": true,
-  "description": "Pixelio \u2014 Official Creative Studio Site",
+  "description": "Pixelio — Official Creative Studio Site",
   "main": "server.js",
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=18.17.0"
   },
   "scripts": {
     "start": "node server.js",
@@ -14,10 +14,12 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.45.4"
+    "@supabase/supabase-js": "^2.45.4",
+    "undici": "^6.29.1",
+    "web-push": "^3.6.7"
   },
   "optionalDependencies": {
-    "pg": "^8.13.1"
+    "pg": "^8.23.1"
   },
   "devDependencies": {
     "jsdom": "^26.1.0"

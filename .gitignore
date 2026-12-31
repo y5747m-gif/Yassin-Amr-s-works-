@@ -11,3 +11,9 @@ data/
 node_modules/
 .DS_Store
 *.log
+
+# Local Android builds and downloaded release artifacts (not source)
+dist/
+*.apk
+# The distributable APK is intentionally public so the store can link to it.
+!public/ASO-Store.apk
